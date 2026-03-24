@@ -1,0 +1,216 @@
+{% load static %}
+{% include 'staff_navbar.html' %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Town Canteen | Dashboard</title> 
+
+<!-- Fonts & Icons -->
+<link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+<style>
+body { font-family: 'Poppins', sans-serif; background-color: #f4f6f9; }
+.dashboard-header { margin-bottom: 20px; }
+.card-dashboard { border-radius: 10px; color: #fff; display: flex; justify-content: space-between; align-items: center; padding: 15px; cursor: pointer; transition: transform 0.2s; text-decoration: none; height: 70px; }
+.card-dashboard:hover { transform: translateY(-3px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
+.card-label { font-weight: 600; display: flex; align-items: center; justify-content:center; }
+.card-label i { font-size: 1.5rem; margin-right: 10px; }
+.card-count { font-size: 1.4rem; font-weight: 700; }
+
+.bg-products { background: #36b9cc; }
+.bg-categories { background: #f6c23e; color: #212529; }
+.bg-tables { background: #e74a3b; }
+.bg-employees { background: #4e73df; }
+.bg-orders { background: #858796; }
+
+.table-card, .chart-card { border-radius:10px; padding:15px; background:#fff; box-shadow:0 4px 12px rgba(0,0,0,0.05); margin-top: 20px; }
+.chart-container { display:flex; flex-wrap:wrap; gap:15px; margin-top: 20px; }
+.chart-card { flex:1 1 300px; min-width:300px; max-width:400px; }
+
+h5, h6 { font-weight:600; margin-bottom:10px; }
+</style>
+</head>
+<body>
+
+<div class="container-fluid">
+  <div class="dashboard-header">
+    <h2>Welcome, {{ bok.First_name }}</h2>
+    <small class="text-muted">{{ bok.User_role|capfirst }} Dashboard</small>
+  </div>
+<!-- Filter Section -->
+<div class="table-card mt-4">
+
+  <form method="get" class="row g-3 align-items-end">
+    <!-- Date Filter -->
+    <div class="col-md-3">
+ 
+      <select name="filter" id="filter" class="form-select">
+        <option value="today" {% if selected_filter == 'today' %}selected{% endif %}>Today</option>
+        <option value="week" {% if selected_filter == 'week' %}selected{% endif %}>This Week</option>
+        <option value="month" {% if selected_filter == 'month' %}selected{% endif %}>This Month</option>
+        <option value="custom" {% if selected_filter == 'custom' %}selected{% endif %}>Custom</option>
+      </select>
+    </div>
+
+    <!-- Custom Date Range (Initially Hidden) -->
+    <div class="col-md-3 custom-date" style="display: {% if selected_filter == 'custom' %}block{% else %}none{% endif %};">
+      <label for="start" class="form-label">Start Date</label>
+      <input type="date" id="start" name="start" value="{{ start_date }}" class="form-control">
+    </div>
+    <div class="col-md-3 custom-date" style="display: {% if selected_filter == 'custom' %}block{% else %}none{% endif %};">
+      <label for="end" class="form-label">End Date</label>
+      <input type="date" id="end" name="end" value="{{ end_date }}" class="form-control">
+    </div>
+
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-primary w-100">Apply Filters</button>
+    </div>
+  </form>
+</div>
+<br>
+<script>
+  const filterSelect = document.getElementById('filter');
+  const customDateFields = document.querySelectorAll('.custom-date');
+
+  filterSelect.addEventListener('change', function() {
+    if (this.value === 'custom') {
+      customDateFields.forEach(el => el.style.display = 'block');
+    } else {
+      customDateFields.forEach(el => el.style.display = 'none');
+    }
+  });
+</script>
+
+
+
+  <!-- Dashboard Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col flex-grow-1">
+      <a href="{% url 'product_list' %}" class="card-dashboard bg-products w-100 text-center">
+        <div class="card-label"><i class="bi bi-box-seam"></i> Products</div>
+        <div class="card-count">{{ total_products }}</div>
+      </a>
+    </div>
+    <div class="col flex-grow-1">
+      <a href="{% url 'category_list' %}" class="card-dashboard bg-categories w-100 text-center">
+        <div class="card-label"><i class="bi bi-tags-fill"></i> Categories</div>
+        <div class="card-count">{{ total_categories }}</div>
+      </a>
+    </div>
+    <div class="col flex-grow-1">
+      <a href="{% url 'table_list' %}" class="card-dashboard bg-tables w-100 text-center">
+        <div class="card-label"><i class="bi bi-cup-fill"></i> Tables</div>
+        <div class="card-count">{{ total_tables }}</div>
+      </a>
+    </div>
+    <div class="col flex-grow-1">
+      <div class="card-dashboard bg-employees w-100 text-center">
+        <div class="card-label"><i class="bi bi-people-fill"></i> Employees</div>
+        <div class="card-count">{{ gtt|length }}</div>
+      </div>
+    </div>
+    <div class="col flex-grow-1">
+      <div class="card-dashboard bg-orders w-100 text-center">
+        <div class="card-label"><i class="bi bi-receipt-cutoff"></i> Orders</div>
+        <div class="card-count">{{ filtered_orders_count }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Width Line Chart -->
+  <div class="table-card">
+    <h6>Orders Trend (Line Chart)</h6>
+    <canvas id="ordersLineChart" style="width:100%; height:250px;"></canvas>
+  </div>
+
+
+
+  <!-- Filtered Orders Table -->
+  <div class="table-card mt-4">
+    <h5>Filtered Orders</h5>
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>Order ID</th>
+            <th>Date & Time</th>
+            <th>Total Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in filtered_orders %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ order.id }}</td>
+            <td>{{ order.created_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ order.total_amount }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center">No orders found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Employee Table -->
+  <div class="table-card">
+    <h5>Employee List</h5>
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for emp in gtt %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ emp.First_name }}</td>
+            <td>{{ emp.Email }}</td>
+            <td>{{ emp.Mobile_Number }}</td>
+            <td>{{ emp.User_role|capfirst }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center">No employees found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Line Chart: Orders Trend (Full Width)
+new Chart(document.getElementById('ordersLineChart'), {
+    type: 'line',
+    data: {
+        labels: [{% for order in filtered_orders %}'{{ order.created_at|date:"Y-m-d" }}',{% endfor %}],
+        datasets: [{
+            label: 'Order Amount',
+            data: [{% for order in filtered_orders %}{{ order.total_amount }},{% endfor %}],
+            borderColor: '#4e73df',
+            backgroundColor: 'rgba(78,115,223,0.2)',
+            tension: 0.3,
+            fill: true
+        }]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+  <head>
+    <meta charset="UTF-8">
+    <title>
+      {% if category %}Edit Category{% else %}Add Category{% endif %} | Restaurant POS
+    </title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+      body {
+        font-family: 'Poppins', sans-serif;
+        background-color: #f9fafb;
+      }
+
+      .category-form-container {
+        max-width: 600px;
+        margin: 50px auto;
+        background: #ffffff;
+        border-radius: 18px;
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1);
+        padding: 35px;
+        transition: all 0.3s ease;
+      }
+
+      .category-form-container:hover {
+        transform: translateY(-5px);
+      }
+
+      .category-form-container h3 {
+        text-align: center;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 25px;
+      }
+
+      .form-label {
+        font-weight: 500;
+        color: #374151;
+      }
+
+      .form-control {
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+
+      .form-check-label {
+        color: #1f2937;
+        font-weight: 500;
+      }
+
+      .preview-img {
+        border-radius: 12px;
+        margin-top: 10px;
+        border: 1px solid #e5e7eb;
+      }
+
+      .btn-save {
+        background-color: #2563eb;
+        color: white;
+        border-radius: 30px;
+        padding: 10px 20px;
+        border: none;
+        transition: 0.2s ease;
+      }
+
+      .btn-save:hover {
+        background-color: #1d4ed8;
+        transform: scale(1.03);
+      }
+
+      .btn-cancel {
+        border-radius: 30px;
+        padding: 10px 20px;
+      }
+
+      .form-actions {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 25px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div >
+      <h4>
+        <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+        {% if category %}Edit Category{% else %}Add Category{% endif %}
+      </h4>
+      <br>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <!-- Category Name -->
+        <div class="mb-3">
+          <label class="form-label">Category Name</label>
+          <input type="text" name="name" class="form-control"
+                 placeholder="Enter category name"
+                 required value="{{ category.name|default:'' }}">
+        </div>
+
+        <!-- Category Image -->
+        <div class="mb-3">
+          <label class="form-label">Category Image</label>
+          <input type="file" name="image" class="form-control">
+          {% if category.image %}
+            <img src="{{ category.image.url }}" width="120" class="preview-img mt-2" alt="{{ category.name }}">
+          {% endif %}
+        </div>
+
+        <!-- Availability Checkbox -->
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="is_available" name="is_available"
+                 {% if category.is_available or not category %}checked{% endif %}>
+          <label class="form-check-label" for="is_available">
+            Available
+          </label>
+        </div>
+<!-- Form Buttons aligned to right end -->
+<div class="form-actions d-flex justify-content-end align-items-center gap-3 mt-3">
+  <button class="btn btn-primary btn-save d-flex align-items-center gap-2" type="submit">
+    <i class="bi bi-check-circle"></i> Save
+  </button>
+  <a href="{% url 'category_list' %}" class="btn btn-outline-secondary btn-cancel d-flex align-items-center gap-2">
+    <i class="bi bi-x-circle"></i> Cancel
+  </a>
+</div>
+
+<style>
+  /* Full width container for proper right alignment */
+  .form-actions {
+    width: 100%;
+  }
+
+  .form-actions .btn {
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: all 0.2s ease;
+  }
+
+  .form-actions .btn-save {
+    background-color: #2563eb; /* Blue save button */
+    color: #ffffff;
+    border: none;
+  }
+
+  .form-actions .btn-save:hover {
+    background-color: #1e40af;
+    transform: translateY(-2px);
+  }
+
+  .form-actions .btn-cancel {
+    background-color: #f3f4f6; /* Light gray outline button */
+    color: #374151;
+    border: 1px solid #d1d5db;
+  }
+
+  .form-actions .btn-cancel:hover {
+    background-color: #e5e7eb;
+    transform: translateY(-2px);
+  }
+</style>
+
+      </form>
+    </div>
+  </body>
+</main>

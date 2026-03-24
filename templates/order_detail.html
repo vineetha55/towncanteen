@@ -1,0 +1,159 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Order Detail #{{ order.id }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        body { background-color: #f8f9fa; }
+        
+        .order-header-card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            padding: 20px;
+            margin-bottom: 20px;
+            border-top: 4px solid #0d6efd;
+        }
+
+        .item-table-card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            padding: 15px;
+        }
+
+        .status-pill {
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .info-label {
+            color: #6c757d;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .info-value {
+            font-weight: 600;
+            color: #212529;
+            font-size: 1.05rem;
+        }
+
+        .btn-back {
+            text-decoration: none;
+            color: #6c757d;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+
+        .btn-back:hover { color: #0d6efd; }
+
+        @media (max-width: 767px) {
+            .item-row { border-bottom: 1px solid #eee; padding: 10px 0; }
+            .item-row:last-child { border-bottom: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container mt-3 mb-5">
+    <div class="mb-3">
+        <a href="{% url 'employee_order_list' %}" class="btn-back">
+            <i class="bi bi-arrow-left"></i> Back to Orders
+        </a>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0 fw-bold">Order Details</h3>
+        <span class="status-pill bg-primary text-white">#{{ order.id }}</span>
+    </div>
+
+    <div class="order-header-card">
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="info-label">Employee</div>
+                <div class="info-value">{{ order.created_by.First_name }}</div>
+            </div>
+            <div class="col-6 col-md-3 text-md-center">
+                <div class="info-label">Status</div>
+                <div>
+                    <span class="badge bg-light text-dark border">{{ order.get_status_display }}</span>
+                </div>
+            </div>
+            <div class="col-6 col-md-3 text-md-center">
+                <div class="info-label">Payment</div>
+                <div class="info-value text-muted" style="font-size: 0.9rem;">
+                    {{ order.get_payment_type_display }}
+                </div>
+            </div>
+            <div class="col-6 col-md-3 text-end">
+                <div class="info-label">Total Amount</div>
+                <div class="info-value text-primary" style="font-size: 1.25rem;">₹{{ order.total_amount }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="item-table-card">
+        <h5 class="mb-3 fw-bold"><i class="bi bi-box-seam me-2"></i>Order Items</h5>
+        
+        <div class="table-responsive d-none d-md-block">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Product Name</th>
+                        <th class="text-center">Price</th>
+                        <th class="text-center">Quantity</th>
+                        <th class="text-end">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in order.items.all %}
+                    <tr>
+                        <td class="fw-bold">{{ item.product.name }}</td>
+                        <td class="text-center text-muted">₹{{ item.price }}</td>
+                        <td class="text-center">{{ item.quantity }}</td>
+                        <td class="text-end fw-bold">₹{{ item.get_subtotal|default:"--" }}</td> 
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" class="text-end fw-bold">Grand Total:</td>
+                        <td class="text-end fw-bold text-primary">₹{{ order.total_amount }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="d-md-none">
+            {% for item in order.items.all %}
+            <div class="item-row d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-bold">{{ item.product.name }}</div>
+                    <small class="text-muted">{{ item.quantity }} x ₹{{ item.price }}</small>
+                </div>
+                <div class="fw-bold text-dark">
+                   ₹{{ item.get_subtotal|default:item.price }}
+                </div>
+            </div>
+            {% endfor %}
+            <hr>
+            <div class="d-flex justify-content-between align-items-center pt-2">
+                <span class="h6 mb-0 fw-bold">Total</span>
+                <span class="h5 mb-0 fw-bold text-primary">₹{{ order.total_amount }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

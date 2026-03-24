@@ -1,0 +1,303 @@
+{% load static %}
+{% now "Y-m-d" as today %}
+{% include 'staff_nav.html' %}
+
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-semibold text-secondary">Cash Receipt</h4>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#cashInModal">
+      + Add Cash Receipt
+    </button>
+  </div>
+
+  <!-- FILTERS -->
+  <form method="GET" class="row g-2 align-items-center mb-3">
+
+    <div class="col-auto">
+      <select name="filter" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="all" {% if filter_type == "all" %}selected{% endif %}>All</option>
+        <option value="daily" {% if filter_type == "daily" %}selected{% endif %}>Daily</option>
+        <option value="weekly" {% if filter_type == "weekly" %}selected{% endif %}>Weekly</option>
+        <option value="monthly" {% if filter_type == "monthly" %}selected{% endif %}>Monthly</option>
+        <option value="yearly" {% if filter_type == "yearly" %}selected{% endif %}>Yearly</option>
+        <option value="custom" {% if filter_type == "custom" %}selected{% endif %}>Custom</option>
+      </select>
+    </div>
+
+    <div class="col-auto">
+      <input type="date" name="start_date" value="{{ start_date }}"
+             class="form-control form-control-sm"
+             {% if filter_type != 'custom' %}disabled{% endif %}>
+    </div>
+
+    <div class="col-auto">
+      <input type="date" name="end_date" value="{{ end_date }}"
+             class="form-control form-control-sm"
+             {% if filter_type != 'custom' %}disabled{% endif %}>
+    </div>
+
+    <div class="col-auto">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search..."
+             class="form-control form-control-sm">
+    </div>
+
+    <div class="col-auto d-flex gap-1">
+      <button class="btn btn-success btn-sm">Apply</button>
+      <a href="{% url 'cashin_list' %}" class="btn btn-outline-secondary btn-sm">Clear</a>
+    </div>
+
+  </form>
+
+
+  <!-- TABLE -->
+  <div class="table-responsive shadow-sm rounded bg-white">
+    <table class="table table-sm table-striped align-middle mb-0 text-secondary">
+      <thead class="table-light small">
+        <tr>
+          <th>#</th>
+          <th>Date</th>
+          <th>Description</th>
+          <th>Payment</th>
+          <th class="text-end">Amount</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+
+        {% for ci in items %}
+        <tr>
+          <td>{{ forloop.counter0|add:page_obj.start_index }}</td>
+
+          <td>
+            {% if ci.manual_date %}
+              {{ ci.manual_date|date:"Y-m-d" }}
+            {% else %}
+              {{ ci.created_at|date:"Y-m-d H:i" }}
+            {% endif %}
+          </td>
+
+          <td>{{ ci.description }}</td>
+
+          <td>
+            {{ ci.payment_type|title }}
+            {% if ci.payment_type == 'upi' %} ({{ ci.get_upi_app_display }}){% endif %}
+            {% if ci.payment_type == 'card' %} ({{ ci.get_card_type_display }}){% endif %}
+          </td>
+
+          <td class="text-end">{{ ci.unit_amount }}</td>
+
+          <td class="text-end">
+
+            <!-- EDIT BUTTON -->
+            <button class="btn btn-sm p-1"
+              data-bs-toggle="modal"
+              data-bs-target="#cashInModal"
+              onclick="setUpdateData(
+                '{{ ci.id }}',
+                '{{ ci.manual_date|date:"Y-m-d" }}',
+                '{{ ci.description|escapejs }}',
+                '{{ ci.unit_amount }}',
+                '{{ ci.payment_type }}',
+                '{{ ci.upi_app|default_if_none:"" }}',
+                '{{ ci.card_type|default_if_none:"" }}'
+              )">
+              <i class="bi bi-pencil fs-5"></i>
+            </button>
+
+            <!-- DELETE -->
+            <a href="{% url 'cashin_delete' ci.id %}" class="btn btn-sm p-1 text-danger">
+              <i class="bi bi-trash fs-5"></i>
+            </a>
+
+          </td>
+        </tr>
+
+        {% empty %}
+        <tr>
+          <td colspan="6" class="text-center text-muted py-3">No items found</td>
+        </tr>
+        {% endfor %}
+
+      </tbody>
+
+      <tfoot class="table-light small fw-semibold">
+        <tr>
+          <td colspan="4" class="text-end">Total</td>
+          <td class="text-end">{{ total_sum }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+
+  <!-- PAGINATION -->
+  <nav class="mt-2">
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+
+      {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+      {% endif %}
+
+      {% for num in page_obj.paginator.page_range %}
+        {% if page_obj.number == num %}
+          <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+        {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+          <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+        {% endif %}
+      {% endfor %}
+
+      {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">Next</span></li>
+      {% endif %}
+
+    </ul>
+  </nav>
+
+</div>
+
+
+
+<!-- MODAL FORM -->
+<div class="modal fade" id="cashInModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <form method="POST" id="cashInForm" action="{% url 'cashin_create' %}">
+        {% csrf_token %}
+
+        <div class="modal-header">
+          <h5 class="modal-title" id="cashInModalLabel">Create Cash Receipt</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body">
+
+          <label class="fw-bold small">Date</label>
+          <input type="date" name="manual_date" id="manual_date"
+                 class="form-control form-control-sm mb-2"
+                 value="{{ today }}">
+
+          <label class="form-label small">Description</label>
+          <select name="description" id="description" class="form-select form-select-sm mb-2" required>
+            <option disabled selected>Select Description</option>
+            <option value="Advance Payment">Advance Payment</option>
+            <option value="Deposit Received">Deposit Received</option>
+            <option value="Donation Received">Donation Received</option>
+            <option value="Utility Sale">Utility Sale</option>
+            <option value="Other Income">Other Income</option>
+          </select>
+
+          <label class="form-label small">Payment Type</label>
+          <select name="payment_type" id="payment_type" class="form-select form-select-sm mb-2" required>
+            <option value="cash">Cash</option>
+            <option value="upi">UPI</option>
+            <option value="card">Card</option>
+          </select>
+
+          <div id="upi_app_div" class="mb-2" style="display:none;">
+            <label class="form-label small">UPI App</label>
+            <select name="upi_app" id="upi_app" class="form-select form-select-sm">
+              <option disabled selected>Select UPI App</option>
+              <option value="PHONEPE">PhonePe</option>
+              <option value="PAYTM">Paytm</option>
+              <option value="GPAY">Google Pay</option>
+            </select>
+          </div>
+
+          <div id="card_type_div" class="mb-2" style="display:none;">
+            <label class="form-label small">Card Type</label>
+            <select name="card_type" id="card_type" class="form-select form-select-sm">
+              <option disabled selected>Select Card</option>
+              <option value="AXIS">Axis Bank</option>
+              <option value="HDFC">HDFC Bank</option>
+              <option value="ICICI">ICICI Bank</option>
+              <option value="SBI">State Bank of India</option>
+            </select>
+          </div>
+
+          <label class="form-label small">Amount</label>
+          <input type="number" name="unit_amount" id="unit_amount"
+                 step="0.01" min="0"
+                 class="form-control form-control-sm" required>
+
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-success btn-sm" id="modalSubmitBtn">Save</button>
+          <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        </div>
+
+      </form>
+
+    </div>
+  </div>
+</div>
+
+
+
+<!-- JS -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+  const paymentTypeEl = document.getElementById('payment_type');
+  const upiDiv = document.getElementById('upi_app_div');
+  const cardDiv = document.getElementById('card_type_div');
+  const form = document.getElementById('cashInForm');
+  const cashInModalEl = document.getElementById('cashInModal');
+  const modalLabel = document.getElementById('cashInModalLabel');
+  const modalSubmitBtn = document.getElementById('modalSubmitBtn');
+
+  function togglePaymentFields(type) {
+    upiDiv.style.display = type === 'upi' ? 'block' : 'none';
+    cardDiv.style.display = type === 'card' ? 'block' : 'none';
+  }
+
+  paymentTypeEl.addEventListener('change', () => {
+    togglePaymentFields(paymentTypeEl.value);
+  });
+
+  // EDIT
+  window.setUpdateData = function (id, manual_date, description, amount, payment_type, upi_app, card_type) {
+
+    modalLabel.textContent = 'Update Cash Receipt';
+    modalSubmitBtn.textContent = 'Update';
+    form.action = `/cashin/${id}/edit/`;
+
+    document.getElementById('manual_date').value = manual_date || "";
+    document.getElementById('description').value = description;
+    document.getElementById('unit_amount').value = amount;
+    document.getElementById('payment_type').value = payment_type;
+
+    togglePaymentFields(payment_type);
+
+    document.getElementById('upi_app').value = upi_app || "";
+    document.getElementById('card_type').value = card_type || "";
+  };
+
+  // RESET
+  cashInModalEl.addEventListener('hidden.bs.modal', function () {
+
+    form.reset();
+    form.action = "{% url 'cashin_create' %}";
+
+    modalLabel.textContent = 'Create Cash Receipt';
+    modalSubmitBtn.textContent = 'Save';
+
+    document.getElementById('manual_date').value = "{{ today }}";
+
+    togglePaymentFields('cash');
+  });
+
+});
+</script>

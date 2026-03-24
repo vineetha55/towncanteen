@@ -1,0 +1,242 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Wastage Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        h3 {
+            font-weight: 600;
+            color: #343a40;
+        }
+
+        .btn-add {
+            float: right;
+            margin-bottom: 15px;
+        }
+
+        /* Table styling */
+        table img {
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .table-responsive {
+            background: #fff;
+            border-radius: 12px;
+            overflow-x: auto;
+            padding: 10px;
+        }
+
+        /* Mobile cards */
+        @media (max-width: 767px) {
+            table {
+                display: none;
+            }
+
+            .wastage-card {
+                background: #fff;
+                padding: 15px;
+                border-radius: 12px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+                margin-bottom: 15px;
+            }
+
+            .wastage-card .info {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .wastage-card .actions {
+                margin-top: 10px;
+                display: flex;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container-fluid mt-2">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Wastage List</h3>
+        <a href="{% url 'wastage_add_page' %}" class="btn btn-primary btn-sm">+ Add New Wastage</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle mb-0" id="wastageTable">
+            <thead class="table-light small text-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th>Qty</th>
+                    <th>Date</th>
+                    <th class="text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Wastage items injected via JS -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile cards -->
+    <div class="d-md-none" id="wastageCards"></div>
+</div>
+
+<!-- SweetAlert2 -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.27/dist/sweetalert2.all.min.js"></script>
+
+<!-- Hidden CSRF token -->
+<form method="post">{% csrf_token %}</form>
+
+<script>
+/* Get CSRF token */
+function getCSRFToken() {
+    return document.querySelector('[name=csrfmiddlewaretoken]').value;
+}
+
+/* SweetAlert2 Toast configuration */
+const Toast = Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 2500,
+    timerProgressBar: true,
+    didOpen: (toast) => {
+        toast.addEventListener('mouseenter', Swal.stopTimer)
+        toast.addEventListener('mouseleave', Swal.resumeTimer)
+    }
+});
+
+/* Generate action buttons for table */
+function actionButtons(id) {
+    return `
+        <a href="/wastage/edit/${id}/" class="text-success me-2" style="font-size: 1.1rem; text-decoration: none;">
+            <i class="bi bi-pencil"></i>
+        </a>
+        <button class="text-danger delete-btn" data-id="${id}" style="font-size: 1.1rem; border: none; background: none; padding: 0; cursor: pointer;">
+            <i class="bi bi-trash"></i>
+        </button>
+    `;
+}
+
+/* Generate mobile card */
+function createCard(item, index) {
+    return `
+    <div class="wastage-card">
+        <div class="info">
+            <strong>${index + 1}. ${item.product}</strong>
+            <span>Qty: ${item.quantity}</span>
+            <span>Date: ${item.date}</span>
+        </div>
+        <div class="actions">
+            <a href="/wastage/edit/${item.id}/" class="btn btn-sm btn-outline-success flex-grow-1">Edit</a>
+            <button class="btn btn-sm btn-outline-danger flex-grow-1 delete-btn" data-id="${item.id}">Delete</button>
+        </div>
+    </div>
+    `;
+}
+
+/* Load wastage items from API */
+function loadWastage() {
+    fetch("{% url 'wastage_list_api' %}")
+        .then(res => res.json())
+        .then(data => {
+            const tableBody = document.querySelector("#wastageTable tbody");
+            const cardContainer = document.getElementById("wastageCards");
+            tableBody.innerHTML = "";
+            cardContainer.innerHTML = "";
+
+            if (data.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="text-center">No records found</td></tr>`;
+                cardContainer.innerHTML = `<p class="text-center">No records found</p>`;
+                return;
+            }
+
+            data.forEach((item, index) => {
+                // Table row
+                const row = document.createElement("tr");
+                row.id = `row${item.id}`;
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${item.product}</td>
+                    <td>${item.quantity}</td>
+                    <td>${item.date}</td>
+                    <td class="text-center">${actionButtons(item.id)}</td>
+                `;
+                tableBody.appendChild(row);
+
+                // Mobile card
+                cardContainer.insertAdjacentHTML('beforeend', createCard(item, index));
+            });
+
+            attachDeleteHandlers();
+        })
+        .catch(() => {
+            Toast.fire({ icon: 'error', title: 'Failed to load wastage items.' });
+        });
+}
+
+/* Attach delete event handlers */
+function attachDeleteHandlers() {
+    document.querySelectorAll('.delete-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const id = this.dataset.id;
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) deleteWastage(id);
+            });
+        });
+    });
+}
+
+/* Delete wastage item */
+function deleteWastage(id) {
+    const formData = new FormData();
+    formData.append("csrfmiddlewaretoken", getCSRFToken());
+
+    fetch(`/wastage/delete/${id}/`, {
+        method: "POST",
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById("row"+id)?.remove();
+            document.querySelectorAll(`.delete-btn[data-id='${id}']`).forEach(el => el.closest('.wastage-card')?.remove());
+            Toast.fire({ icon: 'success', title: 'Wastage deleted successfully!' });
+        } else {
+            Toast.fire({ icon: 'error', title: data.error || 'Could not delete wastage.' });
+        }
+    })
+    .catch(() => {
+        Toast.fire({ icon: 'error', title: 'Request failed. Try again.' });
+    });
+}
+
+/* Initialize */
+document.addEventListener('DOMContentLoaded', loadWastage);
+</script>
+</body>
+</html>

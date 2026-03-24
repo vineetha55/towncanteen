@@ -1,0 +1,244 @@
+{% load static %}
+{% include 'admin_navbar.html' %}
+
+<div class="pagetitle mb-4">
+  <h2>Account Settings</h2>
+  <nav>
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'admin_home' %}">Home</a></li>
+      <li class="breadcrumb-item active">Account Settings</li>
+    </ol>
+  </nav>
+</div>
+
+{% for i in gtt %}
+
+<section class="section profile">
+  <div class="row">
+
+    <div class="col-xl-8">
+
+      <div class="card">
+        <div class="card-body pt-3">
+
+          <!-- Tabs -->
+          <ul class="nav nav-tabs nav-tabs-bordered">
+
+            <li class="nav-item">
+              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#profile-overview">Overview</button>
+            </li>
+
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#profile-edit">Edit Profile</button>
+            </li>
+
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#profile-change-password">Change Password</button>
+            </li>
+
+          </ul>
+
+          <div class="tab-content pt-2">
+
+            <!-- ============================== -->
+            <!--         PROFILE OVERVIEW       -->
+            <!-- ============================== -->
+            <div class="tab-pane fade show active profile-overview" id="profile-overview">
+
+              <h5 class="card-title">Profile Details</h5>
+
+              <div class="row mb-2">
+                <div class="col-lg-3 col-md-4 label">Full Name</div>
+                <div class="col-lg-9 col-md-8">{{ bb1.First_name }}</div>
+              </div>
+
+              <div class="row mb-2">
+                <div class="col-lg-3 col-md-4 label">Job</div>
+                <div class="col-lg-9 col-md-8">Administrator</div>
+              </div>
+
+              <div class="row mb-2">
+                <div class="col-lg-3 col-md-4 label">Contact Number</div>
+                <div class="col-lg-9 col-md-8">{{ bb1.Mobile_Number }}</div>
+              </div>
+
+              <div class="row mb-2">
+                <div class="col-lg-3 col-md-4 label">Email</div>
+                <div class="col-lg-9 col-md-8">{{ bb1.Email }}</div>
+              </div>
+
+              <div class="row mb-2">
+                <div class="col-lg-3 col-md-4 label">GSTIN</div>
+                <div class="col-lg-9 col-md-8">{{ bb1.gstin }}</div>
+              </div>
+
+              <div class="row mb-2">
+                <div class="col-lg-3 col-md-4 label">Address</div>
+                <div class="col-lg-9 col-md-8">{{ bb1.address }}</div>
+              </div>
+
+              <div class="row mb-2">
+                <div class="col-lg-3 col-md-4 label">Date Joined</div>
+                <div class="col-lg-9 col-md-8">{{ bb1.Registration_date }}</div>
+              </div>
+
+              <div class="row mb-3">
+                <div class="col-lg-3 col-md-4 label">Password</div>
+                <div class="col-lg-9 col-md-8">{{ bb1.Password }}</div>
+              </div>
+
+              <button class="btn btn-danger" 
+                      onclick="window.location.href = '{% url 'del_admin' i.id %}'">
+                Delete Account
+              </button>
+
+            </div>
+
+            <!-- ============================== -->
+            <!--         EDIT PROFILE FORM      -->
+            <!-- ============================== -->
+            <div class="tab-pane fade profile-edit pt-3" id="profile-edit">
+
+              <form action="{% url 'bnb' %}" method="post">
+                {% csrf_token %}
+
+                {% if messages %}
+                <div class="text-danger mb-3">
+                  {% for msg in messages %}
+                    {{ msg }}
+                  {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">Full Name</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="text" class="form-control" name="first" value="{{ bb1.First_name }}" required>
+                  </div>
+                </div>
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">Username</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="text" class="form-control" name="user_name" value="{{ um.username }}" required>
+                  </div>
+                </div>
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">Email</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="email" class="form-control" name="em" value="{{ bb1.Email }}" required>
+                  </div>
+                </div>
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">Mobile Number</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="text" class="form-control" name="mobile_number"
+                           value="{{ bb1.Mobile_Number }}" pattern="[0-9]{10}" required>
+                  </div>
+                </div>
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">GSTIN</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="text" class="form-control" name="gstin" value="{{ bb1.gstin }}">
+                  </div>
+                </div>
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">Address</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="text" class="form-control" name="address" value="{{ bb1.address }}">
+                  </div>
+                </div>
+
+                <!-- Hidden Keeps Old Image/Password -->
+                <input type="hidden" name="psw" value="{{ bb1.Password }}">
+                <input type="hidden" name="photo" value="{{ bb1.Image }}">
+
+                <div class="text-center">
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+
+              </form>
+
+            </div>
+
+            <!-- ============================== -->
+            <!--         CHANGE PASSWORD        -->
+            <!-- ============================== -->
+            <div class="tab-pane fade pt-3" id="profile-change-password">
+
+              <form action="{% url 'bnb' %}" method="post">
+                {% csrf_token %}
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">Current Password</label>
+                  <div class="col-md-8 col-lg-9">
+                    <span class="form-control">{{ bb1.Password }}</span>
+                  </div>
+                </div>
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">New Password</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="password" name="psw" class="form-control"
+                           id="newPassword" oninput="validatePassword()" required>
+                  </div>
+                </div>
+
+                <div class="row mb-3">
+                  <label class="col-md-4 col-lg-3 col-form-label">Re-enter Password</label>
+                  <div class="col-md-8 col-lg-9">
+                    <input type="password" class="form-control" id="renewPassword"
+                           oninput="validatePassword()" required>
+                    <small id="passwordHelp"></small>
+                  </div>
+                </div>
+
+                <!-- Hidden user info -->
+                <input type="hidden" name="user_name" value="{{ um.username }}">
+                <input type="hidden" name="em" value="{{ bb1.Email }}">
+                <input type="hidden" name="first" value="{{ bb1.First_name }}">
+                <input type="hidden" name="photo" value="{{ bb1.Image }}">
+
+                <div class="text-center">
+                  <button type="submit" class="btn btn-primary" id="changePasswordBtn" disabled>
+                    Change Password
+                  </button>
+                </div>
+
+              </form>
+
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+{% endfor %}
+
+<script>
+function validatePassword() {
+  var np = document.getElementById("newPassword").value;
+  var rp = document.getElementById("renewPassword").value;
+  var help = document.getElementById("passwordHelp");
+  var btn = document.getElementById("changePasswordBtn");
+
+  if (np === rp && np.length > 0) {
+    help.textContent = "Passwords match!";
+    help.style.color = "green";
+    btn.disabled = false;
+  } else {
+    help.textContent = "Passwords do not match.";
+    help.style.color = "red";
+    btn.disabled = true;
+  }
+}
+</script>

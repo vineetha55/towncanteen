@@ -1,0 +1,185 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Orders</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Inter', sans-serif; }
+        .filter-section { background: white; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+        .table-container { background: white; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); padding: 1rem; }
+        .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        
+        @media (max-width: 767px) {
+            .desktop-table { display: none; }
+            .order-card {
+                background: white; padding: 1rem; border-radius: 12px;
+                margin-bottom: 1rem; border-left: 4px solid #0d6efd;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            }
+        }
+        @media (min-width: 768px) { .mobile-cards { display: none; } }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold m-0">Supplier Orders</h3>
+    <a href="{% url 'employee_product_assign' %}" class="btn btn-sm px-3 py-2" style="background-color: cadetblue;color:white;">
+        <i class="bi bi-bag-check me-1"></i> Stock Transfer
+    </a>
+</div>
+
+<div class="filter-section p-3 mb-4">
+    <form method="GET" class="d-flex flex-wrap align-items-end gap-2">
+        
+        <!-- Search Orders -->
+        <div class="flex-grow-1" style="min-width: 200px;">
+            <label class="form-label small fw-bold text-muted">Search Orders</label>
+            <div class="input-group">
+                <span class="input-group-text bg-light border-0"><i class="bi bi-search"></i></span>
+                <input type="text" name="search" class="form-control bg-light border-0" 
+                       placeholder="Search by ID or Name..." value="{{ request.GET.search }}">
+            </div>
+        </div>
+
+        <!-- Timeframe -->
+        <div style="min-width: 150px;">
+            <label class="form-label small fw-bold text-muted">Timeframe</label>
+            <select name="date_range" id="dateRangeSelect" class="form-select bg-light border-0" onchange="toggleCustomDate()">
+                <option value="">All Time</option>
+                <option value="today" {% if request.GET.date_range == 'today' %}selected{% endif %}>Today</option>
+                <option value="yesterday" {% if request.GET.date_range == 'yesterday' %}selected{% endif %}>Yesterday</option>
+                <option value="weekly" {% if request.GET.date_range == 'weekly' %}selected{% endif %}>This Week</option>
+                <option value="monthly" {% if request.GET.date_range == 'monthly' %}selected{% endif %}>This Month</option>
+                <option value="yearly" {% if request.GET.date_range == 'yearly' %}selected{% endif %}>This Year</option>
+                <option value="custom" {% if request.GET.date_range == 'custom' %}selected{% endif %}>Custom Range</option>
+            </select>
+        </div>
+
+        <!-- Custom Date Inputs -->
+        <div id="customDateInputs" class="{% if request.GET.date_range != 'custom' %}d-none{% endif %}" style="min-width: 250px;">
+            <label class="form-label small fw-bold text-muted">Custom Range</label>
+            <div class="d-flex gap-2">
+                <input type="date" name="start_date" class="form-control bg-light border-0" value="{{ request.GET.start_date }}">
+                <input type="date" name="end_date" class="form-control bg-light border-0" value="{{ request.GET.end_date }}">
+            </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="d-flex gap-2 align-items-end">
+            <button type="submit" class="btn btn-primary shadow-sm">
+                <i class="bi bi-funnel"></i> Apply
+            </button>
+            <a href="{% url 'employee_order_list' %}" class="btn btn-secondary shadow-sm">
+                <i class="bi bi-x-circle"></i> Reset
+            </a>
+        </div>
+
+    </form>
+</div>
+
+    <div class="table-container desktop-table">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Order ID</th>
+                       <th>Date</th>
+                    <th>Supplier</th>
+                    <th>Total Amount</th>
+
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td class="fw-bold text-primary">#{{ order.id }}</td>
+                 <td>{{ order.created_at }}</td>
+                    <td>{{ order.created_by.First_name }}</td>
+                    <td class="fw-semibold">₹{{ order.total_amount }}</td>
+    
+                    <td class="text-center">
+                        <a href="{% url 'employee_order_detail' order.id %}" class="btn btn-sm btn-light text-primary border"><i class="bi bi-eye"></i></a>
+                        <button onclick="confirmDelete('{{ order.id }}', '{% url 'employee_order_delete' order.id %}')" class="btn btn-sm btn-light text-danger border ms-1"><i class="bi bi-trash"></i></button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center py-5 text-muted">No orders match your criteria.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mobile-cards">
+        {% for order in orders %}
+        <div class="order-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <h6 class="fw-bold mb-0">Order #{{ order.id }}</h6>
+                <span class="text-primary fw-bold">₹{{ order.total_amount }}</span>
+            </div>
+            <p class="small text-muted mb-1"><i class="bi bi-person me-1"></i> {{ order.created_by.First_name }}</p>
+            <p class="small text-muted mb-3"><i class="bi bi-calendar me-1"></i> {{ order.created_at|date:"M d, Y" }}</p>
+            <div class="d-flex gap-2">
+                <a href="{% url 'employee_order_detail' order.id %}" class="btn btn-sm btn-outline-primary flex-grow-1">View</a>
+                <button onclick="confirmDelete('{{ order.id }}', '{% url 'employee_order_delete' order.id %}')" class="btn btn-sm btn-outline-danger flex-grow-1">Delete</button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if orders.has_other_pages %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if orders.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ orders.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">&laquo;</a></li>
+            {% endif %}
+
+            {% for i in orders.paginator.page_range %}
+                {% if orders.number == i %}
+                    <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+                {% elif i > orders.number|add:'-3' and i < orders.number|add:'3' %}
+                    <li class="page-item"><a class="page-link" href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a></li>
+                {% endif %}
+            {% endfor %}
+
+            {% if orders.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ orders.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">&raquo;</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    function toggleCustomDate() {
+        const select = document.getElementById('dateRangeSelect');
+        const customDiv = document.getElementById('customDateInputs');
+        customDiv.classList.toggle('d-none', select.value !== 'custom');
+    }
+
+    function confirmDelete(id, url) {
+        Swal.fire({
+            title: 'Delete Order?',
+            text: "This action cannot be undone.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Yes, delete it!'
+        }).then((result) => {
+            if (result.isConfirmed) window.location.href = url;
+        });
+    }
+</script>
+</body>
+</html>

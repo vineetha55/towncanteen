@@ -1,0 +1,158 @@
+import json
+from decimal import Decimal
+from django.shortcuts import get_object_or_404, render
+from django.http import JsonResponse
+from django.urls import reverse
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Order, OrderItem, Customer, CashPayment, UPIPayment, CardPayment, CreditPayment, Product
+
+def safe_decimal(val):
+    try:
+        return Decimal(val)
+    except:
+        return Decimal("0.00")
+
+@login_required
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def edit_cancelled_order(request, order_id):
+    order = get_object_or_404(Order, id=order_id, is_active=True)
+
+    # ----------------- GET -----------------
+    if request.method == "GET":
+        try:
+            order_data = {
+                "id": order.id,
+                "token_no": order.token_no,
+                "customer": {
+                    "id": order.customer.id if order.customer else None,
+                    "name": order.customer.name if order.customer else order.customer_name,
+                    "contact": getattr(order.customer, "contact", ""),
+                    "address": getattr(order.customer, "address", ""),
+                },
+                "items_snapshot": [
+                    {
+                        "id": item.id,
+                        "product_id": item.product.id if item.product else None,
+                        "name": item.product.name if item.product else item.name,
+                        "qty": item.quantity,
+                        "price": float(item.price)
+                    } for item in order.items.all()
+                ],
+                "payments": [
+                    {"method": "CASH", "amount": float(p.amount)} for p in order.cashpayment_set.all()
+                ] + [
+                    {"method": "CARD", "amount": float(p.amount), "card_type": p.card_type} for p in order.cardpayment_set.all()
+                ] + [
+                    {"method": "UPI", "amount": float(p.amount), "upi_app": p.upi_app} for p in order.upipayment_set.all()
+                ] + [
+                    {"method": "CREDIT", "amount": float(p.amount), "credit_name": p.customer.name} for p in order.creditpayment_set.all()
+                ],
+                "total_amount": float(order.total_amount),
+                "payment_method": order.payment_method,
+                "notes": getattr(order, "notes", ""),
+            }
+        except Exception:
+            order_data = {}
+
+        return render(request, "edit_order.html", {
+            "order": order,
+            "order_data": order_data,
+            "order_data_json": json.dumps(order_data)
+        })
+
+    # ----------------- POST -----------------
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"success": False, "error": "Invalid JSON"})
+
+    try:
+        with transaction.atomic():
+            # -------- CUSTOMER --------
+            customer_data = data.get("customer", {})
+            customer = None
+            if customer_data:
+                if customer_data.get("id"):
+                    customer = Customer.objects.filter(id=customer_data["id"]).first()
+                else:
+                    customer, _ = Customer.objects.get_or_create(
+                        name=customer_data.get("name", "Walk-in"),
+                        defaults={
+                            "contact": customer_data.get("contact", ""),
+                            "address": customer_data.get("address", "")
+                        }
+                    )
+                order.customer = customer
+                order.customer_name = customer.name if customer else customer_data.get("name", "Walk-in")
+
+            # -------- ITEMS --------
+            items_snapshot = data.get("items_snapshot", [])
+            existing_items = {item.id: item for item in order.items.all()}
+
+            # Restore stock for existing items before update
+            for item in existing_items.values():
+                if item.product:
+                    item.product.stock += item.quantity
+                    item.product.save(update_fields=["stock"])
+                item.delete()
+
+            # Add new items and adjust stock
+            for item_data in items_snapshot:
+                product = Product.objects.filter(id=item_data.get("product_id")).first()
+                qty = int(item_data.get("qty", 0))
+                price = safe_decimal(item_data.get("price", 0))
+
+                OrderItem.objects.create(
+                    order=order,
+                    product=product,
+                    name=item_data.get("name", product.name if product else ""),
+                    quantity=qty,
+                    price=price
+                )
+
+                if product:
+                    product.stock -= qty
+                    product.save(update_fields=["stock"])
+
+            # -------- PAYMENTS --------
+            # Clear old payments
+            CashPayment.objects.filter(order=order).delete()
+            UPIPayment.objects.filter(order=order).delete()
+            CardPayment.objects.filter(order=order).delete()
+            CreditPayment.objects.filter(order=order).delete()
+
+            # Add new payments
+            for p in data.get("payments", []):
+                amt = safe_decimal(p.get("amount", 0))
+                method = p.get("method")
+                if method == "CASH":
+                    CashPayment.objects.create(order=order, amount=amt)
+                elif method == "CARD":
+                    CardPayment.objects.create(order=order, amount=amt, card_type=p.get("card_type", ""))
+                elif method == "UPI":
+                    UPIPayment.objects.create(order=order, amount=amt, upi_app=p.get("upi_app", ""))
+                elif method == "CREDIT":
+                    cust = Customer.objects.filter(name=p.get("credit_name")).first()
+                    CreditPayment.objects.create(order=order, amount=amt, customer=cust)
+
+            # -------- BASIC FIELDS --------
+            order.token_no = data.get("token_no", order.token_no)
+            order.payment_method = data.get("payment_method", order.payment_method)
+            order.total_amount = safe_decimal(data.get("total_amount", order.total_amount))
+            order.notes = data.get("notes", getattr(order, "notes", ""))
+            order.save()
+
+            return JsonResponse({
+                "success": True,
+                "message": "Order updated successfully",
+                "redirect_url": reverse("edit_order", args=[order.id])
+            })
+
+    except Exception as e:
+        return JsonResponse({"success": False, "error": str(e)})

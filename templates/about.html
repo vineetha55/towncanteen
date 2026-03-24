@@ -1,0 +1,221 @@
+{% include 'header.html' %}
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+
+<!-- Css Styles -->
+<link rel="stylesheet" href="static/css/bootstrap.min.css">
+<link rel="stylesheet" href="static/css/font-awesome.min.css">
+<link rel="stylesheet" href="static/css/style.css">
+
+<!-- Breadcrumb Section -->
+<div class="breadcrumb-option" style="background-image: url('https://lh3.googleusercontent.com/p/AF1QipPFIzGpOax0x_pBAw2ybDLrcv4E4Y7NMOI1roNF=s1360-w1360-h1020'); background-size: cover; background-position: center; background-repeat: no-repeat; position: relative;">
+    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5);"></div>
+    <div class="container" style="position: relative; z-index: 1; height: 100px;">
+        <div class="row">
+            <div class="col-lg-12 text-center">
+                <div class="breadcrumb__text" style="color: rgb(145, 137, 137);">
+                    <h2>About Us</h2>
+                    <div class="breadcrumb__links">
+                        <a href="{% url 'home' %}" style="color: white;"><i class="fa fa-home"></i> Home</a>
+                        <span style="color: white;"> About Us</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- About Section -->
+<section class="py-5 bg-light">
+    <div class="container">
+      <div class="text-center mb-5" data-aos="fade-up">
+        <span class="text-danger fw-bold fs-4">About Us</span>
+        <h2 class="fw-bold my-3">Welcome to SIGMA CARS</h2>
+        <p class="text-muted fs-5">At Sigma Cars, we are dedicated to delivering top-quality, meticulously inspected pre-owned vehicles that offer exceptional reliability, unbeatable value, and complete peace of mind.</p>
+        <p class="text-muted fs-5">With a strong commitment to excellence, customer satisfaction, and competitive pricing, we have become the trusted choice for car buyers in Chengannur.</p>
+      </div>
+  
+      <!-- Features -->
+      <div class="row g-4 text-center">
+        <div class="col-md-4" data-aos="fade-up" data-aos-delay="100">
+          <div class="card h-100 border-0 shadow-sm">
+            <img src="https://proqc.com/blog/wp-content/uploads/2023/06/used_car_inspection.webp" class="card-img-top rounded-top" alt="Quality Assurance">
+            <div class="card-body">
+              <h5 class="card-title">Quality Assurance System</h5>
+              <p class="card-text text-muted">We ensure every vehicle meets the highest standards with rigorous inspections and certifications.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
+          <div class="card h-100 border-0 shadow-sm">
+            <img src="https://marnixstorage.blob.core.windows.net/blog/144-thumbnail.png" class="card-img-top rounded-top" alt="Testing Processes">
+            <div class="card-body">
+              <h5 class="card-title">Accurate Testing Processes</h5>
+              <p class="card-text text-muted">Our expert team conducts detailed assessments to guarantee reliability and performance.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4" data-aos="fade-up" data-aos-delay="300">
+          <div class="card h-100 border-0 shadow-sm">
+            <img src="https://www.nextlane.com/wp-content/uploads/2024/04/NEWSAI-REVOLUTIONISES-VO.webp" class="card-img-top rounded-top" alt="Technology Integration">
+            <div class="card-body">
+              <h5 class="card-title">Advanced Technology Integration</h5>
+              <p class="card-text text-muted">We use cutting-edge tools and technology to streamline your car-buying and servicing experience.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+  
+      <!-- Mission & Vision -->
+      <div class="row align-items-center mt-5 g-4">
+        <div class="col-md-6" data-aos="fade-up-right">
+          <img src="https://lh3.googleusercontent.com/p/AF1QipPFIzGpOax0x_pBAw2ybDLrcv4E4Y7NMOI1roNF=s1360-w1360-h1020" alt="Showroom" class="img-fluid rounded">
+        </div>
+        <div class="col-md-6" data-aos="fade-up-left">
+          <div class="mb-4">
+            <h5 class="fw-bold">Our Mission</h5>
+            <p class="text-muted fs-5">To provide top-quality pre-owned cars with transparent pricing, reliable service, and a hassle-free buying experience.</p>
+          </div>
+          <div>
+            <h5 class="fw-bold">Our Vision</h5>
+            <p class="text-muted fs-5">To be the most trusted online platform for car buyers and sellers, offering convenience, affordability, and exceptional service.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<script>
+  AOS.init({
+    duration: 1000, // animation duration
+    once: true      // animate only once on scroll
+  });
+</script>
+  
+
+<!-- Scroll Up Button -->
+<a href="#" id="scrollUp" class="position-fixed bottom-0 end-0 m-4 bg-danger text-white rounded-circle d-flex justify-content-center align-items-center" style="width: 40px; height: 40px; font-size: 24px; display: none; z-index: 1000;">↑</a>
+
+    <!-- Counter Begin -->
+    <div class="counter spad set-bg" style="background-color: black;color:white">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-3 col-md-6 col-sm-6">
+                    <div class="counter__item">
+                        <h2 class="counter-num" data-count="45">0</h2>
+                        <p>Vehicles Stock</p>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 col-sm-6">
+                    <div class="counter__item">
+                        <h2 class="counter-num" data-count="75">0</h2>
+                        <strong>+</strong>
+                        <p>Vehicles Sale</p>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 col-sm-6">
+                    <div class="counter__item">
+                        <h2 class="counter-num" data-count="68">0</h2>
+                        <p>Buyers</p>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 col-sm-6">
+                    <div class="counter__item">
+                        <h2 class="counter-num" data-count="32">0</h2>
+                        <p>Happy Clients</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Add jQuery and JavaScript -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            // Function to start counting when the section is visible
+            function startCounter() {
+                var counterSection = $('.counter');
+                var windowHeight = $(window).height();
+                var scrollTop = $(window).scrollTop();
+                var offsetTop = counterSection.offset().top;
+    
+                if (scrollTop + windowHeight > offsetTop) {
+                    // Counter animation
+                    $('.counter-num').each(function() {
+                        var $this = $(this);
+                        var countTo = $this.data('count');
+                        $({ countNum: $this.text() }).animate(
+                            { countNum: countTo },
+                            {
+                                duration: 2000,
+                                easing: 'swing',
+                                step: function() {
+                                    $this.text(Math.floor(this.countNum));
+                                },
+                                complete: function() {
+                                    $this.text(this.countNum);
+                                }
+                            }
+                        );
+                    });
+                    // Remove the event listener after animation
+                    $(window).off('scroll', startCounter);
+                }
+            }
+    
+            // Trigger the counter animation when the section is in the viewport
+            $(window).on('scroll', startCounter);
+    
+            // Initial check in case the section is already in view
+            startCounter();
+        });
+    </script>
+    
+
+<!-- jQuery & Counter Script -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    $(document).ready(function () {
+        // Scroll up button
+        $(window).scroll(function () {
+            if ($(this).scrollTop() > 100) {
+                $('#scrollUp').fadeIn();
+            } else {
+                $('#scrollUp').fadeOut();
+            }
+        });
+
+        // Counter
+        function startCounter() {
+            var counterSection = $('.counter');
+            var windowHeight = $(window).height();
+            var scrollTop = $(window).scrollTop();
+            var offsetTop = counterSection.offset().top;
+
+            if (scrollTop + windowHeight > offsetTop) {
+                $('.counter-num').each(function () {
+                    var $this = $(this);
+                    var countTo = $this.data('count');
+                    $({ countNum: 0 }).animate(
+                        { countNum: countTo },
+                        {
+                            duration: 2000,
+                            easing: 'swing',
+                            step: function () {
+                                $this.text(Math.floor(this.countNum));
+                            },
+                            complete: function () {
+                                $this.text(this.countNum);
+                            }
+                        }
+                    );
+                });
+                $(window).off('scroll', startCounter);
+            }
+        }
+
+        $(window).on('scroll', startCounter);
+        startCounter();
+    });
+</script>
+
+{% include 'footer.html' %}

@@ -1,0 +1,89 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="" style="max-width: 650px;">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Edit Credit Repayment</h5>
+        </div>
+
+        <div class="card-body">
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <!-- READ ONLY -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Order</label>
+                    <input type="text" class="form-control" value="Order #{{ order.id }}" disabled>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Credit Payment</label>
+                    <input type="text" class="form-control" value="Payment #{{ credit_payment.id }}" disabled>
+                </div>
+
+                <!-- AMOUNT -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Amount</label>
+                    <input type="number" step="0.01" name="amount"
+                           value="{{ repayment.amount }}" class="form-control" required>
+                </div>
+
+                <!-- METHOD -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Payment Method</label>
+                    <select name="repayment_method" id="method" class="form-select" required>
+                        <option value="CASH" {% if repayment.repayment_method == "CASH" %}selected{% endif %}>CASH</option>
+                        <option value="UPI" {% if repayment.repayment_method == "UPI" %}selected{% endif %}>UPI</option>
+                        <option value="CARD" {% if repayment.repayment_method == "CARD" %}selected{% endif %}>CARD</option>
+                    </select>
+                </div>
+
+                <!-- UPI -->
+                <div class="mb-3" id="upi_box" style="display:none;">
+                    <label class="form-label fw-semibold">UPI App</label>
+                    <select name="upi_app" class="form-select">
+                        <option value="">Select</option>
+                        <option value="GPay" {% if repayment.upi_app == "GPay" %}selected{% endif %}>GPay</option>
+                        <option value="PhonePe" {% if repayment.upi_app == "PhonePe" %}selected{% endif %}>PhonePe</option>
+                        <option value="Paytm" {% if repayment.upi_app == "Paytm" %}selected{% endif %}>Paytm</option>
+                    </select>
+                </div>
+
+                <!-- CARD -->
+                <div class="mb-3" id="card_box" style="display:none;">
+                    <label class="form-label fw-semibold">Card Type</label>
+                    <select name="card_type" class="form-select">
+                        <option value="">Select</option>
+                        <option value="AXIS" {% if repayment.card_type == "AXIS" %}selected{% endif %}>AXIS</option>
+                        <option value="HDFC" {% if repayment.card_type == "HDFC" %}selected{% endif %}>HDFC</option>
+                        <option value="ICICI" {% if repayment.card_type == "ICICI" %}selected{% endif %}>ICICI</option>
+                        <option value="SBI" {% if repayment.card_type == "SBI" %}selected{% endif %}>SBI</option>
+                    </select>
+                </div>
+
+                <div class="d-flex justify-content-between mt-4">
+                    <a href="{% url 'credit_list' %}" class="btn btn-secondary px-4">Cancel</a>
+                    <button type="submit" class="btn btn-success px-4">Update Repayment</button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleFields() {
+    let method = document.getElementById("method").value;
+
+    document.getElementById("upi_box").style.display = (method === "UPI") ? "block" : "none";
+    document.getElementById("card_box").style.display = (method === "CARD") ? "block" : "none";
+}
+document.getElementById("method").addEventListener("change", toggleFields);
+toggleFields();
+</script>

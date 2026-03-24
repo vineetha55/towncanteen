@@ -1,0 +1,208 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town Canteen | Income & Expense Report</title>
+
+<!-- Google Fonts & Bootstrap Icons -->
+<link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+body { font-family: 'Poppins', sans-serif; margin:0; padding:20px; background:#fff; }
+.a4-container { width:210mm; max-width:100%; background:#fff; padding:20px 30px; margin:0 auto; }
+.top-filter { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-bottom:20px; align-items:center; }
+.top-filter label { font-weight:500; }
+.top-filter select, .top-filter input, .top-filter button { padding:6px 12px; font-size:0.9rem; border-radius:4px; border:1px solid #ccc; }
+.top-filter button { cursor:pointer; transition:opacity 0.2s ease; }
+.top-filter button:hover { opacity:0.85; }
+.dashboard-grid { display:flex; flex-wrap:wrap; gap:15px; }
+.card { flex:1 1 calc(50% - 15px); background-color:#f8f9fa; border-radius:5px; padding:15px; box-sizing:border-box; }
+.stat-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed #ddd; }
+.stat-row:last-child { border-bottom:none; }
+.stat-row.fw-bold span:last-child { font-weight:700; color:#0d6efd; }
+.section-title { margin-bottom:10px; font-weight:600; font-size:1rem; }
+table { width:100%; border-collapse:collapse; margin-top:10px; }
+table th, table td { padding:6px 10px; border:1px solid #ccc; text-align:left; }
+table th { background-color:#e9ecef; }
+
+@media (max-width:768px){ .dashboard-grid .card { flex:1 1 100%; } }
+
+@media print {
+    body { background:#fff; padding:0; }
+    .no-print { display:none !important; }
+    .a4-container { padding:0; box-shadow:none; }
+    .dashboard-grid { gap:12px; }
+    .card { page-break-inside:avoid; box-shadow:none; }
+    /* HIDE THE CHART WHEN PRINTING */
+    #dailyIncomeExpenseChart { display: none !important; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <button type="button" class="no-print" style="background-color:grey;color:white;font-size:18px;border-radius:4px;cursor:pointer" onclick="location.href='{% url 'employee_home' %}'">
+        <i class="bi bi-arrow-left"></i> Back
+    </button>
+    <span style="font-size:20px; font-weight:600;">Income & Expense Report</span>
+</div>
+
+<div class="a4-container" id="reportArea">
+
+    <!-- FILTER BAR -->
+    <form method="get" class="top-filter no-print">
+        <label for="filter">Filter:</label>
+        <select name="filter" id="filter" onchange="toggleCustomDates()">
+            <option value="today" {% if selected_filter == 'today' %}selected{% endif %}>Today</option>
+            <option value="yesterday" {% if selected_filter == 'yesterday' %}selected{% endif %}>Yesterday</option>
+            <option value="week" {% if selected_filter == 'week' %}selected{% endif %}>This Week</option>
+            <option value="month" {% if selected_filter == 'month' %}selected{% endif %}>This Month</option>
+            <option value="year" {% if selected_filter == 'year' %}selected{% endif %}>This Year</option>
+            <option value="custom" {% if selected_filter == 'custom' %}selected{% endif %}>Custom</option>
+        </select>
+
+        <div id="custom-date-box" style="display:{% if selected_filter == 'custom' %}flex{% else %}none{% endif %}; gap:5px; align-items:center;">
+            <input type="date" name="start" value="{{ start_date|date:'Y-m-d' }}">
+            <span>to</span>
+            <input type="date" name="end" value="{{ end_date|date:'Y-m-d' }}">
+        </div>
+
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i> Apply</button>
+        <button type="button" class="btn btn-warning" onclick="location.href='{% url 'inc_exp_reports' %}'"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset</button>
+        <button type="button" class="btn btn-info" onclick="window.print()"><i class="bi bi-printer me-1"></i> Print</button>
+    </form>
+
+    <!-- DATE HEADER -->
+    {% if selected_filter == 'custom' %}
+        <h4 class="date-range-header">Showing results from {{ start_date|date:"d M Y" }} to {{ end_date|date:"d M Y" }}</h4>
+    {% else %}
+        <h4 class="date-range-header">Showing results for {{ selected_filter|capfirst }}</h4>
+    {% endif %}
+
+    <!-- DASHBOARD GRID -->
+    <div class="dashboard-grid">
+
+        <!-- SUMMARY -->
+        <div class="card">
+            <div class="section-title">Summary</div>
+            <div class="stat-row"><span>Total Income:</span><span>{{ total_income }}</span></div>
+            <div class="stat-row"><span>Total Expense:</span><span>{{ total_expense }}</span></div>
+            <div class="stat-row fw-bold"><span>Balance:</span><span>{{ balance }}</span></div>
+        </div>
+
+        <!-- DAILY TREND CHART -->
+        <!-- <div class="card" style="flex:1 1 100%">
+            <div class="section-title">Daily Income & Expense Trend</div>
+            <canvas id="dailyIncomeExpenseChart" height="100"></canvas>
+        </div> -->
+
+        <!-- INCOME TABLE -->
+        <div class="card" style="flex:1 1 100%">
+            <div class="section-title">Income List</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inc in incomes %}
+                    <tr>
+                        <td>{{ inc.date }}</td>
+                        <td>{{ inc.category }}</td>
+                        <td>{{ inc.description }}</td>
+                        <td>{{ inc.amount }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" style="text-align:center;">No income records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- EXPENSE TABLE -->
+        <div class="card" style="flex:1 1 100%">
+            <div class="section-title">Expense List</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for exp in expenses %}
+                    <tr>
+                        <td>{{ exp.date }}</td>
+                        <td>{{ exp.category }}</td>
+                        <td>{{ exp.description }}</td>
+                        <td>{{ exp.amount }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" style="text-align:center;">No expense records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+function toggleCustomDates() {
+    document.getElementById('custom-date-box').style.display =
+        document.getElementById('filter').value === "custom" ? "flex" : "none";
+}
+
+// DAILY INCOME & EXPENSE CHART
+const ctx = document.getElementById('dailyIncomeExpenseChart').getContext('2d');
+const dailyData = {{ daily_trend_json|safe }};
+const labels = dailyData.map(d => d.date);
+const incomeData = dailyData.map(d => d.income);
+const expenseData = dailyData.map(d => d.expense);
+
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: labels,
+        datasets: [
+            {
+                label: 'Income',
+                data: incomeData,
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                fill: false,
+                tension: 0.1
+            },
+            {
+                label: 'Expense',
+                data: expenseData,
+                borderColor: 'rgb(255, 99, 132)',
+                backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                fill: false,
+                tension: 0.1
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: true } },
+        scales: { y: { beginAtZero: true } }
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,294 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Town Canteen | Dashboard</title>
+
+  <!-- Favicon -->
+  <link rel="icon" href="{% static 'logo.png' %}">
+
+  <!-- Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<div class="container-fluid">
+
+  <!-- HEADER -->
+  <div class="d-flex justify-content-between align-items-center mb-3" style="padding: 15px;">
+    <h5 class="text-secondary mb-0">    <button type="button"
+      class="btn btn-sm btn-primary"
+      onclick="window.location.href='{% url 'supplier_home' %}'">
+<i class="bi bi-arrow-left-circle"></i> Back
+</button>
+      <i class="bi bi-receipt text-primary"></i> Supplier Orders – Full Details
+    </h5>
+
+    <div class="d-flex gap-2">
+      <button onclick="window.print()" class="btn btn-sm btn-primary">
+        <i class="bi bi-printer"></i> Print
+      </button>
+
+      <button onclick="exportTableToExcel()" class="btn btn-sm btn-success">
+        <i class="bi bi-file-earmark-excel"></i> Export Excel
+      </button>
+    </div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+      <form method="get" class="row g-2 align-items-center">
+
+        <!-- PER PAGE -->
+        <div class="col-auto d-flex align-items-center gap-2">
+          <label class="small mb-0">Show</label>
+          <select name="per_page" class="form-select form-select-sm">
+            {% for opt in per_page_options %}
+              <option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- SEARCH -->
+        <div class="col-auto">
+          <input type="text" name="q" value="{{ request.GET.q }}"
+                 class="form-control form-control-sm" placeholder="Search">
+        </div>
+
+        <!-- BRANCH -->
+        <div class="col-auto">
+          <select name="user" class="form-select form-select-sm">
+            <option value="">All Branches</option>
+            {% for u in users %}
+              <option value="{{ u.id }}"
+                {% if selected_user_id == u.id|stringformat:"s" %}selected{% endif %}>
+                {{ u.First_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- DATE FILTER -->
+        <div class="col-auto">
+          <select name="date_filter" id="dateFilter"
+                  class="form-select form-select-sm"
+                  onchange="toggleCustomDates()">
+            <option value="">All Dates</option>
+            <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
+            <option value="yesterday" {% if date_filter == 'yesterday' %}selected{% endif %}>Yesterday</option>
+            <option value="week" {% if date_filter == 'week' %}selected{% endif %}>This Week</option>
+            <option value="month" {% if date_filter == 'month' %}selected{% endif %}>This Month</option>
+            <option value="year" {% if date_filter == 'year' %}selected{% endif %}>This Year</option>
+            <option value="custom" {% if date_filter == 'custom' %}selected{% endif %}>Custom</option>
+          </select>
+        </div>
+
+        <!-- CUSTOM DATE -->
+        <div class="col-auto custom-date {% if date_filter != 'custom' %}d-none{% endif %}">
+          <input type="date" name="from_date"
+                 value="{{ request.GET.from_date }}"
+                 class="form-control form-control-sm">
+        </div>
+
+        <div class="col-auto custom-date {% if date_filter != 'custom' %}d-none{% endif %}">
+          <input type="date" name="to_date"
+                 value="{{ request.GET.to_date }}"
+                 class="form-control form-control-sm">
+        </div>
+
+        <!-- APPLY -->
+        <div class="col-auto">
+          <button class="btn btn-sm btn-primary">
+            <i class="bi bi-funnel"></i> Apply Filter
+          </button>
+          <button type="button"
+          class="btn btn-sm btn-primary"
+          onclick="window.location.href='{% url 'supplier_transactions' %}'">
+    <i class="bi bi-x-circle"></i> Clear Filter
+  </button>
+  
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-responsive shadow-sm rounded bg-white">
+    <table class="table table-striped table-sm align-middle mb-0 small">
+
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Date</th>
+          <th>User</th>
+          <th>Product</th>
+          <th class="text-center">Qty</th>
+          <th>Price</th>
+          <th>Payment</th>
+          <th>Cash</th>
+          <th>Card</th>
+          <th>UPI</th>
+          <th>Credit</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% if products %}
+          {% for order in products %}
+            {% for item in order.items.all %}
+            <tr class="data-row"
+                data-order-id="{{ order.id }}"
+                data-cash="{{ order.cash_amount|default:0 }}"
+                data-card="{{ order.card_amount|default:0 }}"
+                data-upi="{{ order.upi_amount|default:0 }}"
+                data-credit="{{ order.credit_due_amount|default:0 }}">
+
+              <td>{{ order.id }}</td>
+              <td>{{ order.created_at|date:"d M Y" }}</td>
+              <td>{{ order.created_by.First_name }}</td>
+              <td>{{ item.product.name }}</td>
+              <td class="text-center qty">{{ item.quantity }}</td>
+              <td>₹{{ item.price|floatformat:2 }}</td>
+              <td>{{ order.get_payment_type_display }}</td>
+              <td>₹{{ order.cash_amount|default:0 }}</td>
+              <td>₹{{ order.card_amount|default:0 }}</td>
+              <td>₹{{ order.upi_amount|default:0 }}</td>
+              <td class="text-danger">₹{{ order.credit_due_amount|default:0 }}</td>
+              <td class="rowTotal text-success"
+                  data-price="{{ item.price }}"
+                  data-qty="{{ item.quantity }}">₹0.00</td>
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="12" class="text-center text-muted py-3">
+              No orders found
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+
+      <tfoot class="table-light fw-semibold">
+        <tr>
+          <td colspan="4" class="text-end">TOTAL</td>
+          <td id="sumQty" class="text-center">0</td>
+          <td colspan="2"></td>
+          <td id="sumCash">₹0.00</td>
+          <td id="sumCard">₹0.00</td>
+          <td id="sumUpi">₹0.00</td>
+          <td id="sumCredit" class="text-danger">₹0.00</td>
+          <td id="sumTotal" class="text-success">₹0.00</td>
+        </tr>
+      </tfoot>
+
+    </table>
+  </div>
+</div>
+
+<!-- SCRIPTS -->
+<script>
+function toggleCustomDates() {
+  const isCustom = document.getElementById("dateFilter").value === "custom";
+  document.querySelectorAll(".custom-date").forEach(el =>
+    el.classList.toggle("d-none", !isCustom)
+  );
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  toggleCustomDates();
+
+  let sumQty = 0, sumTotal = 0;
+  let sumCash = 0, sumCard = 0, sumUpi = 0, sumCredit = 0;
+
+  const countedOrders = new Set();
+
+  document.querySelectorAll(".data-row").forEach(row => {
+    const qty = parseInt(row.querySelector(".qty").textContent || 0);
+    const price = parseFloat(row.querySelector(".rowTotal").dataset.price || 0);
+    const total = qty * price;
+
+    row.querySelector(".rowTotal").textContent = "₹" + total.toFixed(2);
+
+    sumQty += qty;
+    sumTotal += total;
+
+    const orderId = row.dataset.orderId;
+    if (!countedOrders.has(orderId)) {
+      sumCash += parseFloat(row.dataset.cash || 0);
+      sumCard += parseFloat(row.dataset.card || 0);
+      sumUpi += parseFloat(row.dataset.upi || 0);
+      sumCredit += parseFloat(row.dataset.credit || 0);
+      countedOrders.add(orderId);
+    }
+  });
+
+  document.getElementById("sumQty").textContent = sumQty;
+  document.getElementById("sumCash").textContent = "₹" + sumCash.toFixed(2);
+  document.getElementById("sumCard").textContent = "₹" + sumCard.toFixed(2);
+  document.getElementById("sumUpi").textContent = "₹" + sumUpi.toFixed(2);
+  document.getElementById("sumCredit").textContent = "₹" + sumCredit.toFixed(2);
+  document.getElementById("sumTotal").textContent = "₹" + sumTotal.toFixed(2);
+});
+
+function exportTableToExcel() {
+  const table = document.querySelector("table").outerHTML;
+  const blob = new Blob([table], { type: "application/vnd.ms-excel" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "supplier_orders.xls";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+</script>
+<style>
+  /* PRINT STYLES */
+  @media print {
+  
+    /* Hide all buttons */
+    button,
+    .btn,
+    .btn-group {
+      display: none !important;
+    }
+  
+    /* Hide filters & forms */
+    form,
+    .card,
+    .custom-date {
+      display: none !important;
+    }
+  
+    /* Hide header action area (Print / Export) */
+    .d-flex.gap-2 {
+      display: none !important;
+    }
+  
+    /* Remove shadows & background for clean print */
+    .shadow-sm,
+    .card,
+    .table-responsive {
+      box-shadow: none !important;
+      background: #fff !important;
+    }
+  
+    /* Improve table print clarity */
+    table {
+      font-size: 12px;
+    }
+  
+    body {
+      margin: 0;
+      padding: 0;
+    }
+  }
+  </style>
+  

@@ -1,0 +1,241 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Shift History</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        @media print { .no-print { display: none !important; } }
+
+        .table th {
+            background: #1e1e2f !important;
+            color: white !important;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .status-badge {
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .excess { background: #d4edda; color: #155724; }
+        .short { background: #f8d7da; color: #721c24; }
+        .normal { background: #e2e3e5; color: #383d41; }
+    </style>
+</head>
+<body class="bg-light">
+
+    <!-- FILTER + SEARCH CARD -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+    
+            <!-- FLEX ROW -->
+            <form method="get" class="row g-2 align-items-center justify-content-between">
+    
+                <!-- LEFT SIDE : HEADING -->
+                <div class="col-auto d-flex align-items-center">
+                    <h5 class="fw-bold m-0">Shifts</h5>
+                </div>
+    
+                <!-- RIGHT SIDE : SEARCH + FILTERS -->
+                <div class="col-auto d-flex align-items-end gap-2">
+    
+                    <!-- SEARCH -->
+                    <div class="d-flex flex-column">
+            
+                        <input type="text" id="shiftSearch" class="form-control form-control-sm" placeholder="Search shifts...">
+                    </div>
+    
+                    <!-- FILTER TYPE -->
+                    <div class="d-flex flex-column">
+
+                        <select name="filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="daily" {% if filter_type == 'daily' %}selected{% endif %}>Daily</option>
+                            <option value="weekly" {% if filter_type == 'weekly' %}selected{% endif %}>Weekly</option>
+                            <option value="monthly" {% if filter_type == 'monthly' %}selected{% endif %}>Monthly</option>
+                            <option value="yearly" {% if filter_type == 'yearly' %}selected{% endif %}>Yearly</option>
+                            <option value="custom" {% if filter_type == 'custom' %}selected{% endif %}>Custom Range</option>
+                        </select>
+                    </div>
+    
+                    {% if filter_type == "weekly" %}
+                    <div class="d-flex flex-column">
+         
+                        <input type="date" name="week_date" class="form-control form-control-sm" value="{{ start }}">
+                    </div>
+                    {% endif %}
+    
+                    {% if filter_type == "monthly" %}
+                    <div class="d-flex flex-column">
+     
+                        <input type="month" name="month" class="form-control form-control-sm" value="{{ start|date:'Y-m' }}">
+                    </div>
+                    {% endif %}
+    
+                    {% if filter_type == "yearly" %}
+                    <div class="d-flex flex-column">
+    
+                        <input type="number" name="year" class="form-control form-control-sm" value="{{ start|date:'Y' }}">
+                    </div>
+                    {% endif %}
+    
+                    {% if filter_type == "custom" %}
+                    <div class="d-flex flex-column">
+        
+                        <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start }}">
+                    </div>
+                    <div class="d-flex flex-column">
+              
+                        <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end }}">
+                    </div>
+                    {% endif %}
+    
+                    <!-- BUTTONS -->
+                    <div class="d-flex align-items-end gap-2">
+                        <button class="btn btn-primary btn-sm">Apply</button>
+                        <a href="{% url 'shift_history_view' %}" class="btn btn-secondary btn-sm">Clear</a>
+                    </div>
+    
+                </div>
+            </form>
+    
+        </div>
+    </div>
+    
+<!-- SHIFT TABLE -->
+<div class="container-fluid">
+
+    <div class="table-responsive">
+        <table id="shiftTable" class="table table-bordered table-striped shadow-sm">
+            <thead>
+                <tr>
+                    <th onclick="sortTable(0)">Sl No</th>
+                    <th onclick="sortTable(1)">Date</th>
+                    <th onclick="sortTable(2)">Shift</th>
+                    <th onclick="sortTable(3)">Opening</th>
+                    <th onclick="sortTable(4)">Cash Sales</th>
+                    <th onclick="sortTable(5)">Cash In</th>
+                    <th onclick="sortTable(6)">Cash Out</th>
+                    <th onclick="sortTable(7)">Closing</th>
+                    <th onclick="sortTable(8)">Excess / Short</th>
+                    <th class="no-print">Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for entry in shift_data %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ entry.shift.date }}</td>
+                    <td>Shift {{ entry.shift.shift_number }}</td>
+                    <td>₹ {{ entry.shift.opening_balance }}</td>
+                    <td>₹ {{ entry.cash_total }}</td>
+                    <td>₹ {{ entry.cash_in }}</td>
+                    <td>₹ {{ entry.cash_out }}</td>
+                    <td>₹ {{ entry.closing_balance }}</td>
+                    <td>
+                        {% if entry.excess > 0 %}
+                            <span class="status-badge excess">Excess ₹{{ entry.excess }}</span>
+                        {% elif entry.short > 0 %}
+                            <span class="status-badge short">Short ₹{{ entry.short }}</span>
+                        {% else %}
+                            <span class="status-badge normal">Reconciled</span>
+                        {% endif %}
+                    </td>
+
+                    <td class="no-print">
+                        <a href="{% url 'edit_shift' entry.shift.id %}" class="btn btn-sm p-0 border-0 bg-transparent me-2">
+                            <i class="bi bi-pencil-square fs-5 text-warning"></i>
+                        </a>
+
+                        <button class="btn btn-sm p-0 border-0 bg-transparent delete-btn"
+                                data-url="{% url 'delete_shift' entry.shift.id %}">
+                            <i class="bi bi-trash fs-5 text-danger"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center text-danger">No shift records found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- JS: SEARCH + SORT + DELETE CONFIRM -->
+<script>
+/* ------------------------- SEARCH -------------------------- */
+document.getElementById("shiftSearch").addEventListener("keyup", function () {
+    let value = this.value.toLowerCase();
+    let rows = document.querySelectorAll("#shiftTable tbody tr");
+
+    rows.forEach(row => {
+        row.style.display = row.innerText.toLowerCase().includes(value) ? "" : "none";
+    });
+});
+
+/* ------------------------- SORTING -------------------------- */
+function sortTable(column) {
+    let table = document.getElementById("shiftTable");
+    let rows = Array.from(table.querySelectorAll("tbody tr"));
+    let ascending = table.getAttribute("data-sort") != column;
+
+    rows.sort((a, b) => {
+        let x = a.children[column].innerText.replace(/₹/g, "").trim();
+        let y = b.children[column].innerText.replace(/₹/g, "").trim();
+
+        let isNumber = !isNaN(parseFloat(x)) && !isNaN(parseFloat(y));
+
+        return isNumber
+            ? (ascending ? x - y : y - x)
+            : (ascending ? x.localeCompare(y) : y.localeCompare(x));
+    });
+
+    table.setAttribute("data-sort", ascending ? column : "");
+    rows.forEach(r => table.querySelector("tbody").appendChild(r));
+}
+
+/* ------------------------- DELETE CONFIRM -------------------------- */
+$(".delete-btn").click(function (e) {
+    e.preventDefault();
+
+    Swal.fire({
+        title: "Are you sure?",
+        text: "This shift will be permanently deleted!",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#d33",
+        cancelButtonColor: "#3085d6",
+        confirmButtonText: "Delete"
+    }).then((result) => {
+        if (result.isConfirmed) {
+            window.location.href = $(this).data("url");
+        }
+    });
+});
+</script>
+
+</body>
+</html>

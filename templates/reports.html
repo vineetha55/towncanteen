@@ -1,0 +1,245 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Reports Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .container-section { display: none; margin-top: 20px; }
+        .container-section.active { display: block; }
+        .toggle-btns .btn { margin-right: 5px; margin-bottom: 5px; }
+        table th, table td { vertical-align: middle !important; font-size: 0.9rem; }
+        .status-paid { color: green; font-weight: bold; }
+        .status-pending { color: red; font-weight: bold; }
+        .chart-container { width: 100%; height: 400px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+<div class="container mt-5">
+    <h2 class="mb-4">Reports Dashboard</h2>
+
+    <!-- Toggle Buttons -->
+    <div class="toggle-btns mb-4">
+        <button class="btn btn-primary" data-target="orders">Orders</button>
+        <button class="btn btn-primary" data-target="payments">Payments</button>
+        <button class="btn btn-primary" data-target="cashflow">Cash Flow</button>
+        <button class="btn btn-primary" data-target="denominations">Denominations</button>
+        <button class="btn btn-primary" data-target="trends">Trends</button>
+    </div>
+
+    <!-- ------------------ ORDERS ------------------ -->
+    <div id="orders" class="container-section">
+        <h4>Orders</h4>
+        <p>Total Orders: {{ filtered_orders_count }} | Total Sales: ₹{{ total_sales }}</p>
+        <table class="table table-bordered table-striped table-sm">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Staff</th>
+                    <th>Created By</th>
+                    <th>Customer</th>
+                    <th>Created At</th>
+                    <th>Token</th>
+                    <th>Payment Method</th>
+                    <th>Discount</th>
+                    <th>Service Charge</th>
+                    <th>Round Off</th>
+                    <th>GST Enabled</th>
+                    <th>SGST</th>
+                    <th>CGST</th>
+                    <th>Subtotal</th>
+                    <th>Grand Total</th>
+                    <th>Total Paid</th>
+                    <th>Pending Amount</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in filtered_orders %}
+                <tr>
+                    <td>{{ order.id }}</td>
+                    <td>{{ order.staff }}</td>
+                    <td>{{ order.created_by }}</td>
+                    <td>{{ order.customer }}</td>
+                    <td>{{ order.created_at }}</td>
+                    <td>{{ order.token_no }}</td>
+                    <td>{{ order.payment_method }}</td>
+                    <td>₹{{ order.discount }}</td>
+                    <td>₹{{ order.service_charge }}</td>
+                    <td>₹{{ order.round_off }}</td>
+                    <td>{{ order.gst_enabled }}</td>
+                    <td>₹{{ order.sgst_amount }}</td>
+                    <td>₹{{ order.cgst_amount }}</td>
+                    <td>₹{{ order.subtotal }}</td>
+                    <td>₹{{ order.grand_total }}</td>
+                    <td>₹{{ order.total_paid }}</td>
+                    <td>
+                        {% if order.pending_amount == 0 %}
+                            <span class="status-paid">Completed</span>
+                        {% else %}
+                            <span class="status-pending">Pending (₹{{ order.pending_amount }})</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if order.is_acknowledged %}Acknowledged{% else %}New{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="18">No orders found</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ------------------ PAYMENTS ------------------ -->
+    <div id="payments" class="container-section">
+        <h4>Payments Summary</h4>
+        <table class="table table-bordered table-striped table-sm">
+            <thead>
+                <tr>
+                    <th>Payment Type</th>
+                    <th>Total Received</th>
+                    <th>Pending Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>Cash</td><td>₹{{ cash_total }}</td><td>₹{{ cash_pending }}</td></tr>
+                <tr><td>UPI</td><td>₹{{ upi_total }}</td><td>₹{{ upi_pending }}</td></tr>
+                <tr><td>Card</td><td>₹{{ card_total }}</td><td>₹{{ card_pending }}</td></tr>
+                <tr><td>Credit</td><td>₹{{ credit_total }}</td><td>₹{{ credit_pending }}</td></tr>
+                <tr><td>Pending Total</td><td colspan="2">₹{{ pending_total }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ------------------ CASH FLOW ------------------ -->
+    <div id="cashflow" class="container-section">
+        <h4>Cash Flow</h4>
+        <p>Overall Balance: ₹{{ overall_balance }} | Cash In: ₹{{ cash_in }} | Cash Out: ₹{{ cash_out }} | Closing Balance: ₹{{ closing_balance }}</p>
+        <table class="table table-bordered table-striped table-sm">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Shift</th>
+                    <th>Opening Balance</th>
+                    <th>Cash In</th>
+                    <th>Cash Out</th>
+                    <th>Expected Closing</th>
+                    <th>Closing Balance</th>
+                    <th>Variance</th>
+                    <th>Final Close</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cf in daily_balances %}
+                <tr>
+                    <td>{{ cf.date }}</td>
+                    <td>{{ cf.shift_number }}</td>
+                    <td>₹{{ cf.opening_balance }}</td>
+                    <td>₹{{ cf.cash_in }}</td>
+                    <td>₹{{ cf.cash_out }}</td>
+                    <td>₹{{ cf.expected_closing_balance }}</td>
+                    <td>₹{{ cf.closing_balance }}</td>
+                    <td>₹{{ cf.overall_balance }}</td>
+                    <td>{{ cf.final_close }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ------------------ DENOMINATIONS ------------------ -->
+    <div id="denominations" class="container-section">
+        <h4>Denominations per Shift</h4>
+        {% for day in denominations_data %}
+            <h5>{{ day.date }} - Shift {{ day.shift_number }}</h5>
+            <table class="table table-bordered table-striped table-sm">
+                <thead>
+                    <tr><th>Denomination (₹)</th><th>Count</th></tr>
+                </thead>
+                <tbody>
+                    {% for denom in day.denominations.all %}
+                        <tr>
+                            <td>₹{{ denom.denomination }}</td>
+                            <td>{{ denom.count }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endfor %}
+    </div>
+
+    <!-- ------------------ TRENDS ------------------ -->
+    <div id="trends" class="container-section">
+        <h4>Orders Trend</h4>
+        <div class="chart-container">
+            <canvas id="ordersTrendChart"></canvas>
+        </div>
+
+        <h4 class="mt-5">Cash Flow Trend</h4>
+        <div class="chart-container">
+            <canvas id="cashFlowChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Toggle sections
+    const buttons = document.querySelectorAll('.toggle-btns .btn');
+    const sections = document.querySelectorAll('.container-section');
+    buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            sections.forEach(s => s.classList.remove('active'));
+            document.getElementById(btn.dataset.target).classList.add('active');
+        });
+    });
+
+    // ---------------- CHARTS ----------------
+    const ordersTrendCtx = document.getElementById('ordersTrendChart').getContext('2d');
+    new Chart(ordersTrendCtx, {
+        type: 'line',
+        data: {
+            labels: {{ orders_trend|pluck:'date'|safe }},
+            datasets: [
+                {
+                    label: 'Total Amount',
+                    data: {{ orders_trend|pluck:'amount'|safe }},
+                    borderColor: 'blue',
+                    fill: false
+                },
+                {
+                    label: 'Completed',
+                    data: {{ orders_trend|pluck:'completed'|safe }},
+                    borderColor: 'green',
+                    fill: false
+                },
+                {
+                    label: 'Pending',
+                    data: {{ orders_trend|pluck:'pending'|safe }},
+                    borderColor: 'red',
+                    fill: false
+                }
+            ]
+        },
+        options: { responsive: true }
+    });
+
+    const cashFlowCtx = document.getElementById('cashFlowChart').getContext('2d');
+    new Chart(cashFlowCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ daily_balances|pluck:'date'|safe }},
+            datasets: [
+                { label: 'Cash In', data: {{ daily_balances|pluck:'cash_in'|safe }}, backgroundColor: 'green' },
+                { label: 'Cash Out', data: {{ daily_balances|pluck:'cash_out'|safe }}, backgroundColor: 'red' },
+                { label: 'Closing Balance', data: {{ daily_balances|pluck:'closing_balance'|safe }}, backgroundColor: 'blue' }
+            ]
+        },
+        options: { responsive: true }
+    });
+</script>
+</body>
+</html>

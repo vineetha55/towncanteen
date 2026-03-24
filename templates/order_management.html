@@ -1,0 +1,371 @@
+{% load static %}
+{% include 'admin_navbar.html' %}
+
+<div class="container-fluid mt-3" id="ordersContainer">
+
+    <!-- PAGE TITLE -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-semibold text-secondary">Order Management</h4>
+        <div>
+            <button class="btn btn-sm btn-success me-2" onclick="exportTableToExcel('ordersContainer', 'Orders')">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Export Excel
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="printOrders()">
+                <i class="bi bi-printer"></i> Print
+            </button>
+        </div>
+    </div>
+
+    <!-- FILTER CARD -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-center">
+
+                <div class="col-md-3">
+                    <select name="branch" class="form-select form-select-sm" required>
+                        <option value="">Select Branch</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}" {% if b.id|stringformat:"s" == selected_branch %}selected{% endif %}>
+                            {{ b.First_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <select name="date_filter" id="date_filter" class="form-select form-select-sm" onchange="toggleCustomDates()">
+                        <option value="today" {% if date_filter == "today" %}selected{% endif %}>Today</option>
+                        <option value="yesterday" {% if date_filter == "yesterday" %}selected{% endif %}>Yesterday</option>
+                        <option value="weekly" {% if date_filter == "weekly" %}selected{% endif %}>Last 7 Days</option>
+                        <option value="monthly" {% if date_filter == "monthly" %}selected{% endif %}>This Month</option>
+                        <option value="yearly" {% if date_filter == "yearly" %}selected{% endif %}>This Year</option>
+                        <option value="custom" {% if date_filter == "custom" %}selected{% endif %}>Custom</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3 d-none" id="customDates">
+                    <div class="d-flex gap-1">
+                        <input type="date" name="from_date" value="{{ from_date }}" class="form-control form-control-sm">
+                        <input type="date" name="to_date" value="{{ to_date }}" class="form-control form-control-sm">
+                    </div>
+                </div>
+
+                <div class="col-md-3 d-flex gap-2">
+                    <button class="btn btn-primary btn-sm">Search</button>
+                    <a href="{% url 'order_management' %}" class="btn btn-outline-danger btn-sm">Clear</a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- ALL ORDERS -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+            <span>All Orders</span>
+            <button class="btn btn-sm btn-danger" onclick="bulkDelete('active')">Delete Selected</button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" id="ordersTable">
+                <thead class="table-light small text-uppercase">
+                    <tr>
+                        <th><input type="checkbox" id="selectAllActive" onchange="toggleSelectAll('active', this)"></th>
+                        <th>Sl No</th>
+                        <th>Order No</th>
+                        <th>Date</th>
+                        <th>Customer</th>
+                        <th>Payment</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in all_orders %}
+                    <tr>
+                        <td><input type="checkbox" class="selectActive" value="{{ o.id }}"></td>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ o.id }}</td>
+                        <td>{{ o.created_at|date:"d M Y H:i" }}</td>
+                        <td>{{ o.customer.name|default:"Walk-in" }}</td>
+                        <td>
+                            <span class="badge bg-secondary-subtle text-secondary">{{ o.payment_method|upper }}</span>
+                        </td>
+                        <td class="text-end fw-bold text-green">₹{{ o.grand_total }}</td>
+                        <td class="text-center">
+                            <a href="{% url 'edit_order' o.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            <form action="{% url 'delete_order' o.id %}" method="post" class="d-inline">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger"
+                                    onclick="return confirm('Delete this order?');">
+                                    Delete
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">No orders found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="table-light fw-semibold">
+                    <tr>
+                        <td colspan="6" class="text-end">Total:</td>
+                        <td class="text-end text-green" id="activeTotal">₹0</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <!-- CANCELLED ORDERS -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header fw-semibold text-danger d-flex justify-content-between align-items-center">
+            <span>Cancelled Orders</span>
+            <button class="btn btn-sm btn-danger" onclick="bulkDelete('cancelled')">Delete Selected</button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" id="cancelledOrdersTable">
+                <thead class="table-light small text-uppercase">
+                    <tr>
+                        <th><input type="checkbox" id="selectAllCancelled" onchange="toggleSelectAll('cancelled', this)"></th>
+                        <th>Sl No</th>
+                        <th>Order No</th>
+                        <th>Cancelled At</th>
+                        <th>Customer</th>
+                        <th>Payment</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in cancelled_orders %}
+                    <tr class="table-danger-subtle">
+                        <td><input type="checkbox" class="selectCancelled" value="{{ c.id }}"></td>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ c.original_order_id }}</td>
+                        <td>{{ c.cancelled_at|date:"d M Y H:i" }}</td>
+                        <td>{{ c.customer_name|default:"Walk-in" }}</td>
+                        <td>
+                            <span class="badge bg-danger-subtle text-danger">{{ c.payment_method|upper }}</span>
+                        </td>
+                        <td class="text-end fw-bold text-danger">₹{{ c.total_amount }}</td>
+                        <td class="text-center">
+                            <form action="{% url 'delete_cancelled_order' c.id %}" method="post" class="d-inline">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger"
+                                    onclick="return confirm('Delete cancelled order?');">
+                                    Delete
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">No cancelled orders</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="table-light fw-semibold">
+                    <tr>
+                        <td colspan="6" class="text-end">Total:</td>
+                        <td class="text-end text-danger" id="cancelledTotal">₹0</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Include SweetAlert2 -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<script>
+    // Toggle custom date inputs
+    function toggleCustomDates() {
+        const filter = document.getElementById("date_filter").value;
+        document.getElementById("customDates").classList.toggle("d-none", filter !== "custom");
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        toggleCustomDates();
+        calculateTotals();
+    });
+
+    // Multi-select checkboxes
+    function toggleSelectAll(type, checkbox) {
+        const checkboxes = document.querySelectorAll(type === 'active' ? '.selectActive' : '.selectCancelled');
+        checkboxes.forEach(cb => cb.checked = checkbox.checked);
+    }
+
+    // Bulk Delete using SweetAlert2
+    function bulkDelete(type) {
+        const checkboxes = document.querySelectorAll(type === 'active' ? '.selectActive:checked' : '.selectCancelled:checked');
+        if (checkboxes.length === 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'No orders selected!',
+                showConfirmButton: true
+            });
+            return;
+        }
+
+        Swal.fire({
+            title: `Are you sure you want to delete ${checkboxes.length} selected orders?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Yes, delete!'
+        }).then((result) => {
+            if(result.isConfirmed) {
+                const ids = Array.from(checkboxes).map(cb => cb.value);
+
+                fetch("{% url 'bulk_delete_orders' %}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ type: type, ids: ids })
+                }).then(res => res.json())
+                  .then(data => {
+                      if(data.success) {
+                          Swal.fire({
+                              icon: 'success',
+                              title: 'Deleted!',
+                              text: `${checkboxes.length} orders deleted successfully.`,
+                              timer: 1500,
+                              showConfirmButton: false
+                          }).then(() => location.reload());
+                      } else {
+                          Swal.fire({
+                              icon: 'error',
+                              title: 'Error!',
+                              text: data.error || 'Failed to delete orders.'
+                          });
+                      }
+                  }).catch(err => {
+                      Swal.fire({
+                          icon: 'error',
+                          title: 'Error!',
+                          text: 'An unexpected error occurred.'
+                      });
+                  });
+            }
+        });
+    }
+
+    // Calculate totals
+    function calculateTotals() {
+        let activeTotal = 0;
+        document.querySelectorAll('#ordersTable tbody tr').forEach(row => {
+            const val = row.querySelector('td:nth-child(7)');
+            if(val) activeTotal += parseFloat(val.innerText.replace(/₹|,/g,'')) || 0;
+        });
+        document.getElementById('activeTotal').innerText = `₹${activeTotal.toLocaleString()}`;
+
+        let cancelledTotal = 0;
+        document.querySelectorAll('#cancelledOrdersTable tbody tr').forEach(row => {
+            const val = row.querySelector('td:nth-child(7)');
+            if(val) cancelledTotal += parseFloat(val.innerText.replace(/₹|,/g,'')) || 0;
+        });
+        document.getElementById('cancelledTotal').innerText = `₹${cancelledTotal.toLocaleString()}`;
+    }
+
+    // Clean table clone for export/print
+    function cleanTableClone(containerID) {
+        const container = document.getElementById(containerID);
+        const clone = container.cloneNode(true);
+
+        // Remove interactive elements
+        clone.querySelectorAll('button, input, form, .btn').forEach(el => el.remove());
+
+        // Remove Actions column (assume it's 8th column)
+        clone.querySelectorAll('th:nth-child(8), td:nth-child(8), tfoot td:nth-child(8)').forEach(el => el.remove());
+
+        return clone;
+    }
+
+    // Export table to Excel (.xlsx with styling)
+    function exportTableToExcel(containerID, filename='Orders') {
+        const clone = cleanTableClone(containerID);
+        const tables = clone.querySelectorAll('table');
+
+        tables.forEach((table, index) => {
+            const ws = XLSX.utils.table_to_sheet(table, {raw:true});
+
+            // Apply basic styling (header bold, blue background, borders)
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            for(let R = range.s.r; R <= range.e.r; ++R) {
+                for(let C = range.s.c; C <= range.e.c; ++C) {
+                    const cell_address = XLSX.utils.encode_cell({r:R, c:C});
+                    if(!ws[cell_address]) continue;
+                    if(R === 0) { // header
+                        ws[cell_address].s = {
+                            font: { bold: true, color: { rgb: "FFFFFFFF" } },
+                            fill: { fgColor: { rgb: "007BFF" } },
+                            alignment: { horizontal: "center", vertical: "center" },
+                            border: {
+                                top: {style:"thin", color:{rgb:"000000"}},
+                                bottom: {style:"thin", color:{rgb:"000000"}},
+                                left: {style:"thin", color:{rgb:"000000"}},
+                                right: {style:"thin", color:{rgb:"000000"}}
+                            }
+                        };
+                    } else { // body
+                        ws[cell_address].s = {
+                            alignment: { horizontal: "left", vertical: "center" },
+                            border: {
+                                top: {style:"thin", color:{rgb:"000000"}},
+                                bottom: {style:"thin", color:{rgb:"000000"}},
+                                left: {style:"thin", color:{rgb:"000000"}},
+                                right: {style:"thin", color:{rgb:"000000"}}
+                            }
+                        };
+                    }
+                }
+            }
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Sheet" + (index+1));
+
+            XLSX.writeFile(wb, filename + ".xlsx");
+        });
+    }
+
+    // Print orders (styled)
+    function printOrders(containerID='ordersContainer') {
+        const clone = cleanTableClone(containerID);
+
+        const printWindow = window.open('', '', 'height=700,width=1000');
+        printWindow.document.write('<html><head><title>Orders</title>');
+
+        printWindow.document.write(`
+            <link rel="stylesheet" href="{% static 'css/style.css' %}">
+            <style>
+                body { font-family: Arial, sans-serif; margin: 20px; }
+                table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                th, td { border: 1px solid #333; padding: 8px; text-align: left; }
+                th { background-color: #007bff; color: #fff; }
+                tr:nth-child(even) { background-color: #f2f2f2; }
+                tfoot td { font-weight: bold; }
+            </style>
+        `);
+
+        printWindow.document.write('</head><body>');
+        printWindow.document.write(clone.innerHTML);
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+        printWindow.close();
+    }
+</script>

@@ -1,0 +1,294 @@
+{% load static %}
+{% include 'staff_navbar.html' %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>POS | Restaurant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Bootstrap & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    body { font-family: 'Poppins', sans-serif; background: #f2f4f7; }
+
+    /* Product List */
+    .product-card { 
+      background: #fff; padding: 12px; border-radius: 15px; text-align: center; cursor: pointer;
+      transition: 0.15s; box-shadow: 0 4px 12px rgba(0,0,0,0.07); 
+    }
+    .product-card:hover { transform: translateY(-4px); }
+    .product-img { width: 100%; height: 130px; border-radius: 10px; object-fit: cover; }
+
+    /* Cart Box */
+    .cart-box { background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 5px 16px rgba(0,0,0,0.1); position: sticky; top: 20px; }
+
+    /* Scrollable containers */
+    .product-scroll-container { max-height: 410px; overflow-y: auto; padding-right: 10px; }
+    .cart-scroll-container { max-height: 190px; overflow-y: auto; padding-right: 5px; }
+
+    /* Search and category */
+    .search-bar input { width: 100%; border-radius: 10px; padding: 8px; }
+    .category-filter button { border-radius: 25px; }
+
+    /* No results */
+    #no-results { text-align: center; padding: 20px; color: #888; display: none; }
+
+    /* Payment sections */
+    #upi-section, #partial-section { display: none; margin-top: 15px; }
+    #upi-section img { width: 150px; display: block; margin-top: 10px; }
+
+    /* Responsive tweaks */
+    @media (max-width: 576px) {
+      .product-img { height: 80px; }
+      .cart-box { margin-top: 20px; }
+      .product-card { padding: 10px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container py-3">
+
+    <!-- Search Bar -->
+    <div class="search-bar mb-3">
+      <input type="text" id="search-input" class="form-control" placeholder="Search Items..." onkeyup="searchProducts()">
+    </div>
+a
+    <!-- Category Filter -->
+    <div class="category-filter mb-4 d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-primary active" onclick="filterCategory('')">All</button>
+      {% for cat in categories %}
+      <button class="btn btn-outline-primary" data-id="{{ cat.id }}" onclick="filterCategory('{{ cat.id }}')">{{ cat.name }}</button>
+      {% endfor %}
+    </div>
+
+    <div class="row g-3">
+      <!-- Product List -->
+      <div class="col-lg-8 col-md-12">
+        <div class="product-scroll-container">
+          <div class="row g-3" id="product-list">
+            {% for product in products %}
+            <div class="col-lg-3 col-md-4 col-sm-6 col-6 product-item" data-category="{{ product.category.id }}">
+              <div class="product-card" onclick="addToCart('{{ product.id }}','{{ product.name }}',{{ product.price }},{{ product.stock|default:0 }})"
+                   {% if not product.stock %}style="opacity:.6; pointer-events:none;"{% endif %}>
+                <img src="{% if product.image %}{{ product.image.url }}{% else %}https://via.placeholder.com/150{% endif %}" class="product-img">
+                <h6 class="mt-2">{{ product.name }}</h6>
+                <p class="text-muted mb-0">₹{{ product.price }}</p>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          <div id="no-results">Oops! No results found.</div>
+        </div>
+      </div>
+
+      <!-- Cart Box -->
+      <div class="col-lg-4 col-md-12">
+        <div class="cart-box">
+          <h5 class="mb-3"><i class="bi bi-cart-check text-success"></i> Order Cart</h5>
+          <div class="cart-scroll-container">
+            <ul id="cart-items" class="list-group mb-3"></ul>
+          </div>
+
+          <hr>
+          <p>Subtotal: ₹<span id="subtotal">0.00</span></p>
+          <p>SGST: ₹<span id="sgst-amount">0.00</span></p>
+          <p>CGST: ₹<span id="cgst-amount">0.00</span></p>
+          <h6 class="fw-bold">Total: ₹<span id="grand-total">0.00</span></h6>
+
+          <button type="button" class="btn btn-success w-100 mt-3" style="background-color:#df354b;color:white" data-bs-toggle="modal" data-bs-target="#paymentModal">
+            <i class="bi bi-receipt-cutoff"></i> Proceed to Pay
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Modal -->
+  <div class="modal fade" id="paymentModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header" style="background-color:#df354b;color:white">
+          <h5 class="modal-title">Select Payment Method</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" style="color:white"></button>
+        </div>
+        <div class="modal-body">
+          <div class="list-group mb-3">
+            <button class="list-group-item list-group-item-action" onclick="setPaymentMethod('CASH')"><i class="bi bi-cash-coin me-2"></i> Cash</button>
+            <button class="list-group-item list-group-item-action" onclick="setPaymentMethod('CARD')"><i class="bi bi-credit-card me-2"></i> Card</button>
+            <button class="list-group-item list-group-item-action" onclick="showUPISection(true)"><i class="bi bi-phone me-2"></i> UPI</button>
+          </div>
+
+          <!-- UPI Section -->
+          <div id="upi-section">
+            <label class="form-label mt-3">Select UPI Provider</label>
+            <select id="upi-select" class="form-select" onchange="displayUPIImage()">
+              <option value="" disabled selected>Choose UPI</option>
+              <option value="PHONEPE">📱 PhonePe</option>
+              <option value="PAYTM">💳 Paytm</option>
+              <option value="GPAY">🅖 Google Pay</option>
+            </select>
+            <img id="upi-image" class="img-fluid mt-2" style="display:none;">
+            <button class="btn btn-primary w-100 mt-3" onclick="proceedPayment('UPI')" style="background-color:#df354b;color:white">Pay with UPI</button>
+          </div>
+
+          <!-- Partial Payment Section -->
+          <div id="partial-section">
+            <label class="form-label mt-3">Enter Partial Payment Amount</label>
+            <input type="number" id="partial-input" class="form-control" placeholder="Enter amount (₹)">
+            <button class="btn btn-warning w-100 mt-3" onclick="proceedPayment('partial_payment')" style="background-color:#df354b;color:white">Proceed</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let cart = [];
+    let selectedPaymentMethod = null;
+    const gstPercentage = parseFloat('{{ gst_setting.gst_percentage|default:0 }}') || 0;
+    const gstToggle = document.getElementById('gst-toggle');
+    
+    function addToCart(id, name, price, stock){
+        if(stock === 0){
+            Swal.fire({ icon:'warning', title:'Out of Stock', text: name + ' is unavailable.' });
+            return;
+        }
+        const item = cart.find(i=>i.id===id);
+        if(item) item.qty++;
+        else cart.push({id, name, price, qty:1});
+        renderCart();
+    }
+    
+    function removeFromCart(id){
+        cart = cart.filter(i=>i.id!==id);
+        renderCart();
+    }
+    
+    function changeQty(id, delta){
+        const item = cart.find(i=>i.id===id);
+        if(!item) return;
+        item.qty += delta;
+        if(item.qty<1) removeFromCart(id);
+        renderCart();
+    }
+    
+    function renderCart(){
+        const list = document.getElementById('cart-items');
+        list.innerHTML = '';
+        let subtotal = 0;
+        cart.forEach(item => {
+            const line = item.price * item.qty;
+            subtotal += line;
+            list.innerHTML += `<li class="list-group-item d-flex justify-content-between align-items-center">
+                <span>${item.name} x ${item.qty}</span>
+                <div>
+                    ₹${line.toFixed(2)}
+                    <button class="btn btn-sm btn-outline-secondary ms-2" onclick="changeQty('${item.id}', -1)">-</button>
+                    <button class="btn btn-sm btn-outline-secondary ms-1" onclick="changeQty('${item.id}', 1)">+</button>
+                    <button class="btn btn-sm btn-danger ms-2" onclick="removeFromCart('${item.id}')"><i class="bi bi-trash"></i></button>
+                </div>
+            </li>`;
+        });
+        const gstAmount = gstToggle && gstToggle.checked ? subtotal * gstPercentage / 100 : 0;
+        const sgst = gstAmount/2;
+        const cgst = gstAmount/2;
+        const grand = subtotal + gstAmount;
+    
+        document.getElementById('subtotal').innerText = subtotal.toFixed(2);
+        document.getElementById('sgst-amount').innerText = sgst.toFixed(2);
+        document.getElementById('cgst-amount').innerText = cgst.toFixed(2);
+        document.getElementById('grand-total').innerText = grand.toFixed(2);
+    }
+    
+    if(gstToggle) gstToggle.addEventListener('change', renderCart);
+    
+    function setPaymentMethod(method){
+        selectedPaymentMethod = method;
+        if(method==='UPI') showUPISection(true);
+        else { showUPISection(false); proceedPayment(method); }
+    }
+    
+    function showUPISection(show){
+        document.getElementById('upi-section').style.display = show ? 'block':'none';
+    }
+    
+    function proceedPayment(method){
+        if(cart.length === 0){
+            Swal.fire({icon:'info', title:'Cart Empty', text:'Add items before submitting.'});
+            return;
+        }
+    
+        const csrfToken = '{{ csrf_token }}';
+        const modalEl = document.getElementById('paymentModal');
+        bootstrap.Modal.getInstance(modalEl).hide();
+    
+        fetch("{% url 'submit_orderr' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                cart: cart,
+                gst_enabled: gstToggle ? gstToggle.checked : false,
+                payment_method: method
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.success){
+                window.location.href = `/staff_print_bill/${data.order_id}/`;
+            } else {
+                Swal.fire({icon:'error', title:'Error', text: data.error || 'Something went wrong!'});
+            }
+        })
+        .catch(err => Swal.fire({icon:'error', title:'Error', text:'Unable to submit order.'}));
+    }
+    
+    // Filter/Search functions
+    function filterCategory(catId){
+        document.querySelectorAll('.category-filter button').forEach(btn => btn.classList.remove('active'));
+        if(catId==='') document.querySelector('.category-filter button').classList.add('active');
+        else document.querySelector(`.category-filter button[data-id="${catId}"]`).classList.add('active');
+    
+        document.querySelectorAll('.product-item').forEach(p=>{
+            p.style.display = (catId==='' || p.dataset.category===catId) ? 'block':'none';
+        });
+        checkNoResults();
+    }
+    
+    function searchProducts(){
+        const q = document.getElementById('search-input').value.toLowerCase();
+        document.querySelectorAll('.product-item').forEach(p=>{
+            const name = p.querySelector('h6').innerText.toLowerCase();
+            p.style.display = name.includes(q) ? 'block':'none';
+        });
+        checkNoResults();
+    }
+    
+    function checkNoResults(){
+        const hasVisible = Array.from(document.querySelectorAll('.product-item')).some(p=>p.style.display!=='none');
+        document.getElementById('no-results').style.display = hasVisible ? 'none':'block';
+    }
+    
+    function displayUPIImage(){
+        const select = document.getElementById('upi-select');
+        const image = document.getElementById('upi-image');
+        if(select.value){
+            image.src = "{% static 'payment_qr.png' %}";
+            image.style.display = 'block';
+        } else {
+            image.style.display = 'none';
+        }
+    }
+    </script>
+    
+</body>
+</html>

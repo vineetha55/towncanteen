@@ -1,0 +1,84 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+<div class="container profile-container">
+  <!-- Flash Messages -->
+  {% if messages %}
+    <div class="alert alert-danger text-center">
+      {% for msg in messages %}
+        {{ msg }}
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <h2 class="form-title text-center">Update Profile</h2>
+
+  <form method="post" enctype="multipart/form-data" action="{% url 'update_employee' %}">
+    {% csrf_token %}
+    <div class="row">
+      <div class="col-md-4 text-center">
+        <img src="{% static 'logo.png' %}" alt="Profile Image" 
+          class="profile-image img-thumbnail"/>
+      </div>
+
+      <div class="col-md-8">
+
+        <!-- FULL NAME -->
+        <div class="form-group">
+          <label for="first_name">Full Name</label>
+          <input type="text" class="form-control" id="first_name" name="first_name"
+            value="{{ bok.First_name }}" placeholder="Enter full name"/>
+        </div>
+
+        <!-- USERNAME -->
+        <div class="form-group">
+          <label for="user_name">Username <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="user_name" name="user_name"
+            value="{{ user.username }}" placeholder="Enter username" required/>
+        </div>
+
+        <!-- EMAIL -->
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" class="form-control" id="email" name="email"
+            value="{{ bok.Email }}" placeholder="Enter email"/>
+        </div>
+
+        <!-- GSTIN (NEW) -->
+        <div class="form-group">
+          <label for="gstin">GSTIN</label>
+          <input type="text" class="form-control" id="gstin" name="gstin"
+            value="{{ bok.gstin }}" placeholder="Enter GST number"/>
+        </div>
+
+        <!-- ADDRESS (NEW) -->
+        <div class="form-group">
+          <label for="address">Address</label>
+          <input type="text" class="form-control" id="address" name="address"
+            value="{{ bok.address }}" placeholder="Enter address"/>
+        </div>
+
+        <!-- PASSWORD -->
+        <div class="form-group">
+          <label for="psw">Password <span class="text-danger">*</span></label>
+          <input type="password" class="form-control" id="psw" name="psw"
+            value="{{ bok.Password }}" placeholder="Enter password" required/>
+        </div>
+        <br> <br>
+
+        <div class="form-group d-flex  text-right-buttons">
+          <button type="submit" class="btn btn-primary btn-sm" >Save</button>&nbsp;&nbsp;
+          <a href="javascript:history.back()"class="btn btn-secondary btn-sm" >Cancel</a>
+        </div>
+
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>

@@ -1,0 +1,270 @@
+
+
+
+    
+
+
+    
+    {% include 'admin_navbar.html' %}
+
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>{% if gst %}Update{% else %}Create{% endif %} Sale</title>
+    
+      <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" />
+      <style>
+        .form-grid {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 16px;
+        }
+        .form-group label {
+          font-weight: bold;
+        }
+        .form-footer {
+          grid-column: span 4;
+          text-align: right;
+          margin-top: 16px;
+        }
+      </style>
+    </head>
+    <body>
+    
+    <main class="container my-1" id="main">
+    
+      {% if messages %}
+      <div id="alert-container">
+        {% for message in messages %}
+          <div class="alert {% if 'success' in message.tags %}alert-success{% else %}alert-danger{% endif %}" role="alert">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+      <script>
+        setTimeout(() => {
+          const alert = document.getElementById('alert-container');
+          if (alert) alert.style.display = 'none';
+        }, 3000);
+      </script>
+      {% endif %}
+    
+      <h4 class="mb-4">{% if gst %}Update{% else %}Create{% endif %} Sale</h4>
+    
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="invoice_number" class="form-label">Invoice Number</label>
+            <input type="text" name="invoice_number" id="invoice_number"  value="{% if gst %}{{ gst.invoice_number }}{% else %}{{ next_invoice_number }}{% endif %}" class="form-control" >
+        </div>
+          <div class="form-group">
+            <label for="gst_date" >Date</label>
+            <input type="date" id="gst_date" name="date" class="form-control" value="{{ gst.date|default:'' }}">
+            <script>
+              window.addEventListener('DOMContentLoaded', () => {
+                const el = document.getElementById('gst_date');
+                if (!el.value) el.value = new Date().toISOString().split('T')[0];
+              });
+            </script>
+          </div>
+    
+
+          <div class="form-group">
+            <label for="gst_month" >Month</label>
+            <select id="gst_month" name="month" class="form-control" required>
+              <option value="" {% if not gst.month %}selected{% endif %} >Select Month</option>
+              <option value="January" {% if gst.month == 'January' %}selected{% endif %}>January</option>
+              <option value="February" {% if gst.month == 'February' %}selected{% endif %}>February</option>
+              <option value="March" {% if gst.month == 'March' %}selected{% endif %}>March</option>
+              <option value="April" {% if gst.month == 'April' %}selected{% endif %}>April</option>
+              <option value="May" {% if gst.month == 'May' %}selected{% endif %}>May</option>
+              <option value="June" {% if gst.month == 'June' %}selected{% endif %}>June</option>
+              <option value="July" {% if gst.month == 'July' %}selected{% endif %}>July</option>
+              <option value="August" {% if gst.month == 'August' %}selected{% endif %}>August</option>
+              <option value="September" {% if gst.month == 'September' %}selected{% endif %}>September</option>
+              <option value="October" {% if gst.month == 'October' %}selected{% endif %}>October</option>
+              <option value="November" {% if gst.month == 'November' %}selected{% endif %}>November</option>
+              <option value="December" {% if gst.month == 'December' %}selected{% endif %}>December</option>
+            </select>
+          </div>
+    
+          <div class="form-group">
+            <label for="name">Customer Name</label>
+            <input type="text" id="name" name="name" class="form-control" value="{{ gst.name|default:'' }}">
+          </div>
+    
+          <div class="form-group">
+            <label for="contact_number">Contact Number</label>
+            <input type="text" id="contact_number" name="contact_number" class="form-control" value="{{ gst.contact_number|default:'' }}">
+          </div>
+    
+          <div class="form-group">
+            <label for="gst_number">GST Number</label>
+            <input type="text" id="gst_number" name="gst_number" class="form-control" value="{{ gst.gst_number|default:'' }}">
+          </div>
+    
+          <div class="form-group">
+            <label for="address">Address</label>
+            <textarea id="address" name="address" class="form-control">{{ gst.address|default:'' }}</textarea>
+          </div>
+    
+          <div class="form-group">
+            <label for="shipping_to">Shipping To</label>
+            <textarea id="shipping_to" name="shipping_to" class="form-control">{{ gst.shipping_to|default:'' }}</textarea>
+          </div>
+    
+          <div class="form-group">
+            <label for="vehicle_name">Vehicle Name</label>
+            <input type="text" id="vehicle_name" name="vehicle_name" class="form-control" value="{{ gst.vehicle_name|default:'' }}">
+          </div>
+    
+          <div class="form-group">
+            <label for="vehicle_number">Vehicle Number</label>
+            <input type="text" id="vehicle_number" name="vehicle_number" class="form-control" value="{{ gst.vehicle_number|default:'' }}">
+          </div>
+    
+          <div class="form-group">
+            <label for="hsn_no">HSN No</label>
+            <input type="text" id="hsn_no" name="hsn_no" class="form-control" value="{{ gst.hsn_no|default:'' }}">
+          </div>
+    
+          <div class="form-group">
+            <label for="qty">Quantity</label>
+            <input type="number" id="qty" name="qty" class="form-control" value="{{ gst.qty|default:'' }}" step="1" min="0">
+          </div>
+    
+          <div class="form-group">
+            <label for="unit">Unit</label>
+            <input type="text" id="unit" name="unit" class="form-control" value="{{ gst.unit|default:'' }}">
+          </div>
+    
+          <div class="form-group">
+            <label for="discount">Discount</label>
+            <input type="number" id="discount" name="discount" class="form-control" value="{{ gst.discount|default:'' }}" step="0.01" min="0">
+          </div>
+    <!-- PA Fields -->
+<div class="form-group">
+<label for="pa_payment_type">PA Payment Type</label>
+<select id="pa_payment_type" name="pa_type" class="form-control">
+  <option value="">Select Payment Type</option>
+  <option value="cash" {% if gst.pa_type == 'cash' %}selected{% endif %}>Cash</option>
+  <option value="bank_transfer" {% if gst.pa_type == 'bank_transfer' %}selected{% endif %}>Bank Transfer</option>
+  <option value="upi" {% if gst.pa_type == 'upi' %}selected{% endif %}>UPI</option>
+</select>
+</div>
+
+<div class="form-group">
+<label for="purchase_amount_adv">PA Cash</label>
+<input type="number" id="purchase_amount_adv" name="purchase_amount_adv" class="form-control" value="{{ gst.purchase_amount_adv|default:'' }}" step="0.01">
+</div>
+
+<div class="form-group">
+<label for="pa_trans_id">PA Transaction ID</label>
+<input type="text" id="pa_trans_id" name="pa_transaction_id" class="form-control" value="{{ gst.pa_transaction_id|default:'' }}">
+</div>
+
+<!-- SA Fields -->
+<div class="form-group">
+<label for="sa_payment_type">SA Payment Type</label>
+<select id="sa_payment_type" name="sa_type" class="form-control">
+  <option value="">Select Payment Type</option>
+  <option value="cash" {% if gst.sa_type == 'cash' %}selected{% endif %}>Cash</option>
+  <option value="bank_transfer" {% if gst.sa_type == 'bank_transfer' %}selected{% endif %}>Bank Transfer</option>
+  <option value="upi" {% if gst.sa_type == 'upi' %}selected{% endif %}>UPI</option>
+</select>
+</div>
+
+<div class="form-group">
+<label for="sale_amount_bank">SA by Bank</label>
+<input type="number" id="sale_amount_bank" name="sale_amount_bank" class="form-control" value="{{ gst.sale_amount_bank|default:'' }}" step="0.01">
+</div>
+
+<div class="form-group">
+<label for="sale_amount_cash">SA by Cash</label>
+<input type="number" id="sale_amount_cash" name="sale_amount_cash" class="form-control" value="{{ gst.sale_amount_cash|default:'' }}" step="0.01">
+</div>
+
+<div class="form-group">
+<label for="sa_trans_id">SA Transaction ID</label>
+<input type="text" id="sa_trans_id" name="sa_transaction_id" class="form-control" value="{{ gst.sa_transaction_id|default:'' }}">
+</div>
+
+<div class="form-group">
+  <label for="purchase_amt">Purchase Rate/Unit</label>
+  <input type="number" id="purchase_amt" name="purchase_amount" class="form-control" value="{{ gst.purchase_amount|default:'' }}" step="0.01">
+</div>
+
+          <div class="form-group">
+            <label for="sale_amt">Sale Rate/Unit</label>
+            <input type="number" id="sale_amt" name="sale_amount" class="form-control" value="{{ gst.sale_amount|default:'' }}" step="0.01">
+          </div>
+    
+          <div class="form-group">
+            <label for="profit_calc">Profit</label>
+            <input type="number" id="profit_calc" name="profit" class="form-control" value="{{ gst.profit|default:'' }}" step="0.01" readonly>
+          </div>
+    
+          <div class="form-group">
+            <label for="gst_val">GST %</label>
+            <input type="number" id="gst_val" name="gst" class="form-control" value="{{ gst.gst|default:'' }}" step="0.01">
+          </div>
+    
+          <div class="form-group">
+            <label for="sgst_val">SGST</label>
+            <input type="number" id="sgst_val" name="sgst" class="form-control" value="{{ gst.sgst|default:'' }}" step="0.01" readonly>
+          </div>
+    
+          <div class="form-group">
+            <label for="cgst_val">CGST</label>
+            <input type="number" id="cgst_val" name="cgst" class="form-control" value="{{ gst.cgst|default:'' }}" step="0.01" readonly>
+          </div>
+    
+          <div class="form-group">
+            <label for="total_gst_val">Total GST</label>
+            <input type="number" id="total_gst_val" name="total_gst" class="form-control" value="{{ gst.total_gst|default:'' }}" step="0.01" readonly>
+          </div>
+    
+          <div class="form-footer">
+            <button type="reset" class="btn btn-secondary">Clear</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </div>
+      </form>
+    </main>
+    
+    <script>
+      function calculateGstFields() {
+        const qty = parseFloat(document.getElementById('qty').value) || 0;
+        const purchaseRate = parseFloat(document.getElementById('purchase_amt').value) || 0;
+        const saleRate = parseFloat(document.getElementById('sale_amt').value) || 0;
+        const discount = parseFloat(document.getElementById('discount').value) || 0;
+        const gstPercent = parseFloat(document.getElementById('gst_val').value) || 0;
+    
+        const purchaseAmount = purchaseRate * qty;
+        const saleAmount = (saleRate * qty) - discount;
+    
+        const profit = saleAmount - purchaseAmount;
+        const gstAmount = profit * (gstPercent / 100);
+        const sgst = gstAmount / 2;
+        const cgst = gstAmount / 2;
+        const totalGst = sgst + cgst;
+    
+        document.getElementById('profit_calc').value = profit.toFixed(2);
+        document.getElementById('sgst_val').value = sgst.toFixed(2);
+        document.getElementById('cgst_val').value = cgst.toFixed(2);
+        document.getElementById('total_gst_val').value = totalGst.toFixed(2);
+      }
+    
+      ['qty', 'purchase_amt', 'sale_amt', 'discount', 'gst_val'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calculateGstFields);
+      });
+    
+      window.addEventListener('load', calculateGstFields);
+    </script>
+    
+    </body>
+    </html>
+    

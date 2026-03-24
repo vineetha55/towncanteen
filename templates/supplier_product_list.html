@@ -1,0 +1,224 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Maa Orders | Restaurant POS</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+.page-container {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    height: 100vh;
+    overflow: hidden;
+}
+.left-panel {
+    padding: 20px;
+    overflow-y: auto;
+    border-right: 1px solid #e2e2e2;
+    background: #fff;
+}
+.order-item {
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.order-item:hover { background: #e3f2fd; }
+.order-item.active {
+    background: #0d6efd;
+    color: #fff;
+}
+.badge-new {
+    background: #ff5252;
+    color: #fff;
+    padding: 3px 7px;
+    font-size: .65rem;
+    border-radius: 6px;
+}
+.right-panel {
+    padding: 20px;
+    overflow-y: auto;
+}
+.grid-wrapper {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+}
+.card-mini {
+    background: #fafafa;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+.card-mini label {
+    font-size: .75rem;
+    font-weight: 600;
+    color: #666;
+}
+.card-mini .value {
+    font-size: .9rem;
+    font-weight: 700;
+    color: #222;
+    margin-top: 4px;
+}
+.items-card { grid-column: span 2; }
+.grand-total-box {
+    grid-column: span 2;
+    background: #fff4f4;
+    border: 1px solid #ffb3b3;
+    padding: 15px;
+    border-radius: 12px;
+    text-align: right;
+}
+.grand-total-box span {
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: #c40000;
+}
+</style>
+</head>
+
+<body>
+
+<!-- Django-safe URL base -->
+<script>
+const SUPPLIER_PRODUCT_EDIT_BASE =
+    "{% url 'supplier_product_edit' 0 %}".replace("0/", "");
+</script>
+
+<div class="page-container">
+
+<!-- LEFT PANEL -->
+<div class="left-panel">
+    <h5>Maa Orders</h5>
+
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <input type="text"
+               id="search-input"
+               class="form-control form-control-sm"
+               placeholder="Search Order"
+               value="{{ request.GET.q|default:'' }}"
+               style="max-width:200px;">
+    
+        <select id="per-page" class="form-select form-select-sm" style="max-width:100px;">
+            {% for opt in per_page_options %}
+            <option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+        </select>
+
+    
+
+        <select id="user-filter" class="form-select form-select-sm d-none">
+            <option value="">All Canteens</option>
+            {% for u in users %}
+            <option value="{{ u.id }}" {% if selected_user_id == u.id|stringformat:"s" %}selected{% endif %}>
+                {{ u.First_name }}
+            </option>
+            {% endfor %}
+        </select>
+        
+
+        <button class="btn btn-sm btn-primary" onclick="applyFilters()">
+            <i class="bi bi-funnel"></i>
+        </button>
+    </div>
+
+    {% for order in products %}
+    <div class="order-item" data-order-id="{{ order.id }}">
+        <strong>Order #{{ order.id }}</strong> – {{ order.items.count }} items
+        {% if order.is_new %}<span class="badge-new">NEW</span>{% endif %}
+        <br>
+        <small class="text-muted">{{ order.created_at|date:"d M Y H:i" }}</small>
+    </div>
+    {% empty %}
+    <p class="text-center text-muted">No orders found</p>
+    {% endfor %}
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right-panel" id="order-details">
+    <div class="text-center mt-5 text-muted">
+        <i class="bi bi-exclamation-circle" style="font-size:3rem;"></i>
+        <p>No Order Selected</p>
+    </div>
+</div>
+
+</div>
+
+<script>
+function applyFilters() {
+    const params = new URLSearchParams();
+    const q = document.getElementById("search-input").value;
+    const per = document.getElementById("per-page").value;
+    const user = document.getElementById("user-filter").value;
+
+    if (q) params.append("q", q);
+    if (per) params.append("per_page", per);
+    if (user) params.append("user", user);
+
+    window.location = "?" + params.toString();
+}
+
+/* ORDER CLICK */
+document.querySelectorAll(".order-item").forEach(el => {
+    el.addEventListener("click", () => {
+        document.querySelectorAll(".order-item").forEach(i => i.classList.remove("active"));
+        el.classList.add("active");
+
+        const id = el.dataset.orderId;
+        document.getElementById("order-details").innerHTML =
+            `<p class="text-center text-muted mt-5">Loading...</p>`;
+
+        fetch(`/supplier_order/${id}/details/`)
+            .then(r => r.json())
+            .then(renderOrderDetails)
+            .catch(() => {
+                document.getElementById("order-details").innerHTML =
+                    `<p class="text-danger text-center mt-5">Failed to load order</p>`;
+            });
+    });
+});
+function renderOrderDetails(o) {
+    const itemsHtml = o.items.map(i => `
+        <div class="d-flex justify-content-between border-bottom py-1">
+            <span>${i.product_name} × ${i.quantity}</span>
+            <strong>₹${i.price.toFixed(2)}</strong>
+        </div>
+    `).join("");
+
+    const editBtn = o.items.length
+        ? `<a href="${SUPPLIER_PRODUCT_EDIT_BASE}${o.items[0].product_id}/"></a>`
+        : "";
+
+    document.getElementById("order-details").innerHTML = `
+        <div class="d-flex justify-content-end gap-2 mb-3">
+            ${editBtn}
+        </div>
+
+        <div class="grid-wrapper">
+            <div class="card-mini"><label>Order #</label><div class="value">${o.id}</div></div>
+            <div class="card-mini"><label>Branch</label><div class="value">${o.user}</div></div>
+            <div class="card-mini"><label>Date</label><div class="value">${o.created_at}</div></div>
+            <div class="card-mini items-card"><label>Items</label>${itemsHtml}</div>
+            <div class="grand-total-box">
+                <span>Total: ₹${o.total.toFixed(2)}</span>
+            </div>
+        </div>
+    `;
+}
+
+</script>
+
+</body>
+</html>

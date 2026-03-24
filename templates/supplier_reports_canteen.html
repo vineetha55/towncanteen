@@ -1,0 +1,264 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maa Reports</title>
+
+<link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700" rel="stylesheet">
+
+<style>
+body{
+    font-family:'Poppins',sans-serif;
+    margin:0;
+    padding:20px;
+    background:#f4f6f9;
+}
+
+.a4-container{
+    max-width:1200px;
+    margin:auto;
+    background:#fff;
+    padding:20px 30px;
+}
+
+/* FILTER + BUTTON BAR */
+.top-filter{
+    display:flex;
+    justify-content:flex-end;
+    gap:8px;
+    margin-bottom:20px;
+    flex-wrap:wrap;
+}
+
+.top-filter select,
+.top-filter input,
+.top-filter button,
+.top-filter a{
+    padding:5px 10px;
+    font-size:.85rem;
+    border-radius:4px;
+    border:1px solid #ccc;
+}
+
+.top-filter button{
+    background:#000;
+    color:#fff;
+    border:none;
+    cursor:pointer;
+}
+
+.top-filter a{
+    background:#777;
+    color:#fff;
+    text-decoration:none;
+    display:inline-flex;
+    align-items:center;
+}
+
+/* GRID */
+.dashboard-grid{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:15px;
+}
+
+.card{
+    background:#f8f9fa;
+    padding:15px 20px;
+    border-radius:10px;
+    box-shadow:0 2px 6px rgba(0,0,0,.1);
+}
+
+.stat-row{
+    display:flex;
+    justify-content:space-between;
+    padding:4px 0;
+    border-bottom:1px dashed #ddd;
+}
+
+.stat-row:last-child{
+    border-bottom:none;
+}
+
+.section-title{
+    margin:10px 0;
+    font-weight:600;
+}
+
+/* HIDE ITEMS FOR PRINT */
+@media print{
+    body{
+        background:#fff;
+        padding:0;
+    }
+    .no-print{
+        display:none !important;
+    }
+    .a4-container{
+        padding:0;
+        box-shadow:none;
+    }
+
+    .dashboard-grid{
+        display:grid !important;
+        grid-template-columns:1fr 1fr !important;
+        gap:12px;
+    }
+
+    .card{
+        page-break-inside: avoid;
+        box-shadow:none;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="a4-container" id="reportArea">
+
+<h4>Maa Reports</h4>
+
+<!-- FILTER BAR -->
+<form method="get" class="top-filter no-print">
+    <label>Filter:</label>
+
+    <select name="filter" id="filterType" onchange="toggleCustomDates()">
+        <option value="today" {% if filter_type == 'today' %}selected{% endif %}>Today</option>
+        <option value="yesterday" {% if filter_type == 'yesterday' %}selected{% endif %}>Yesterday</option>
+        <option value="week" {% if filter_type == 'week' %}selected{% endif %}>This Week</option>
+        <option value="month" {% if filter_type == 'month' %}selected{% endif %}>This Month</option>
+        <option value="year" {% if filter_type == 'year' %}selected{% endif %}>This Year</option>
+        <option value="custom" {% if filter_type == 'custom' %}selected{% endif %}>Custom</option>
+    </select>
+
+    <div id="customDatesBox"
+         style="display:{% if filter_type == 'custom' %}flex{% else %}none{% endif %};gap:5px;">
+        <input type="date" name="start_date" value="{{ start_date }}">
+        <input type="date" name="end_date" value="{{ end_date }}">
+    </div>
+
+    <button type="submit">Apply</button>
+    <a href="{% url 'supplier_reports_canteen' %}">Reset</a>
+
+    <button type="button" onclick="window.print()">Print</button>
+    <button type="button" onclick="exportExcel()">Export Excel</button>
+    <button type="button" onclick="location.href='{% url 'employee_home' %}'">Exit</button>
+</form>
+
+<!-- REPORT GRID -->
+<div class="dashboard-grid">
+
+    <!-- SUMMARY -->
+    <div class="card" style="background:transparent;box-shadow:none;">
+        <div class="stat-row"><span>Total Orders</span><span>{{ total_orders }}</span></div>
+        <div class="stat-row"><span>Total Sales</span><span>₹ {{ total_sales }}</span></div>
+        <div class="stat-row"><span>Cash Collected</span><span>₹ {{ cash_total }}</span></div>
+        <div class="stat-row"><span>Credit Outstanding</span><span>₹ {{ credit_total }}</span></div>
+    </div>
+
+    <!-- PAYMENTS -->
+    <div class="card" style="background:transparent;box-shadow:none;">
+        <div class="stat-row"><span>Cash</span><span>₹ {{ cash_total }}</span></div>
+        <div class="stat-row"><span>Credit</span><span>₹ {{ credit_total }}</span></div>
+
+        <div class="stat-row" style="font-weight:600">
+            <span>Cash in Hand</span><span id="grandTotal">₹ 0.00</span>
+        </div>
+
+        <div class="section-title">UPI Payments</div>
+        {% for u in upi_breakdown %}
+        <div class="stat-row">
+            <span>{{ u.upi_type|title }}</span>
+            <span class="upiAmount">{{ u.amount }}</span>
+        </div>
+        {% empty %}
+        <div class="stat-row"><span>No UPI</span><span>0</span></div>
+        {% endfor %}
+
+        <div class="stat-row" style="font-weight:600">
+            <span>Total UPI</span><span id="upiTotal">0.00</span>
+        </div>
+
+        <div class="section-title">Card Payments</div>
+        {% for c in card_breakdown %}
+        <div class="stat-row">
+            <span>{{ c.card_type|upper }}</span>
+            <span class="cardAmount">{{ c.amount }}</span>
+        </div>
+        {% endfor %}
+
+        <div class="stat-row" style="font-weight:600">
+            <span>Total Cards</span><span id="totalCards">0.00</span>
+        </div>
+    </div>
+
+</div>
+</div>
+
+<script>
+function toggleCustomDates(){
+    document.getElementById('customDatesBox').style.display =
+        document.getElementById('filterType').value === 'custom' ? 'flex' : 'none';
+}
+
+function calculateTotals(){
+    const cash = parseFloat("{{ cash_total }}") || 0;
+    const credit = parseFloat("{{ credit_total }}") || 0;
+    document.getElementById('grandTotal').innerText =
+        '₹ ' + (cash - credit).toFixed(2);
+
+    let upi = 0;
+    document.querySelectorAll('.upiAmount').forEach(e=>{
+        upi += parseFloat(e.innerText) || 0;
+    });
+    document.getElementById('upiTotal').innerText = '₹ ' + upi.toFixed(2);
+
+    let card = 0;
+    document.querySelectorAll('.cardAmount').forEach(e=>{
+        card += parseFloat(e.innerText) || 0;
+    });
+    document.getElementById('totalCards').innerText = '₹ ' + card.toFixed(2);
+}
+
+function exportExcel(){
+    // Prepare a clean HTML table
+    let table = '<table border="1" style="border-collapse:collapse;">';
+
+    // Loop over cards
+    document.querySelectorAll('.card').forEach(card=>{
+        let section = card.querySelector('.section-title');
+        if(section){
+            table += '<tr><th colspan="2">'+section.innerText+'</th></tr>';
+        }
+        card.querySelectorAll('.stat-row').forEach(row=>{
+            const cols = row.querySelectorAll('span');
+            table += '<tr>';
+            cols.forEach(col=>{
+                table += '<td>'+col.innerText.replace('₹','').trim()+'</td>';
+            });
+            table += '</tr>';
+        });
+        table += '<tr><td colspan="2">&nbsp;</td></tr>'; // spacer between cards
+    });
+
+    table += '</table>';
+
+    let blob = new Blob([table], { type: 'application/vnd.ms-excel' });
+    let link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'maa_report.xls';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+toggleCustomDates();
+calculateTotals();
+</script>
+
+</body>
+</html>

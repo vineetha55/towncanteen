@@ -1,0 +1,150 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GST Settings | Restaurant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    body {
+      background-color: #f0f2f5;
+      font-family: 'Inter', 'Poppins', sans-serif;
+      color: #333;
+    }
+
+    .settings-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 30px 40px;
+    }
+
+    .settings-header {
+      border-bottom: 1px solid #eee;
+      margin-bottom: 25px;
+      padding-bottom: 10px;
+    }
+
+    .settings-header h4 {
+      font-weight: 600;
+      color: #3a3a3a;
+    }
+
+    .settings-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid #f2f2f2;
+    }
+
+    .settings-row:last-child {
+      border-bottom: none;
+    }
+
+    .settings-label {
+      font-weight: 500;
+      flex: 0 0 40%;
+      color: #555;
+    }
+
+    .settings-control {
+      flex: 0 0 55%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .form-check-input {
+      transform: scale(1.3);
+      cursor: pointer;
+    }
+
+    .btn-save {
+      background-color: #714B67; /* Odoo's signature purple */
+      border: none;
+      font-weight: 500;
+      border-radius: 8px;
+      padding: 10px 18px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-save:hover {
+      background-color: #5d3d54;
+    }
+
+    .status-text {
+      font-size: 14px;
+      margin-top: 20px;
+      color: #777;
+      text-align: right;
+    }
+  </style>
+</head>
+
+<body>
+  <div >
+    <div>
+      <div class="settings-header d-flex justify-content-between align-items-center">
+        <h4><i class="bi bi-cash-stack me-2 text-purple"></i>GST Settings</h4>
+      </div>
+
+
+      <form method="POST">
+        {% csrf_token %}
+
+        <!-- Enable GST -->
+        <div class="settings-row">
+          <div class="settings-label">Enable GST</div>
+          <div class="settings-control">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="is_enabled" name="is_enabled"
+                     {% if gst_setting.is_enabled %}checked{% endif %}>
+            </div>
+          </div>
+        </div>
+
+        <!-- GST Percentage -->
+        <div class="settings-row">
+          <div class="settings-label">GST Percentage (%)</div>
+          <div class="settings-control">
+            <input type="number" step="0.01" min="0" max="100"
+                   id="gst_percentage" name="gst_percentage"
+                   class="form-control w-50 text-end"
+                   value="{{ gst_setting.gst_percentage }}">
+          </div>
+        </div>
+
+        <div class="text-end mt-4">
+          <button type="submit" class="btn btn-save text-white">
+            <i class="bi bi-check-circle me-1"></i> Save Settings
+          </button>
+        </div>
+
+        <div class="status-text">
+          Current Status:
+          <strong>
+            {% if gst_setting.is_enabled %}
+              Enabled ({{ gst_setting.gst_percentage }}%)
+            {% else %}
+              Disabled
+            {% endif %}
+          </strong>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+</body>
+</html>

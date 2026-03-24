@@ -1,0 +1,284 @@
+{% include 'admin_navbar.html' %}
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GST Details</title>
+
+
+
+  <style>
+    body {
+      background-color: #f5f7fa;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #2c3e50;
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    main {
+      max-width: 1024px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+
+    .page-title {
+      font-weight: 700;
+      font-size: 2rem;
+      text-align: center;
+      color: #34495e;
+      margin-bottom: 2rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    .card-gst {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 2rem 2.5rem;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+      transition: box-shadow 0.3s ease;
+    }
+
+    .card-gst:hover {
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    }
+
+    .gst-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.5rem 2rem;
+    }
+
+    .gst-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gst-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #34495e;
+      margin-bottom: 0.4rem;
+      user-select: none;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .gst-value {
+      background-color: #f9fafb;
+      border: 1.5px solid #d1d9e6;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #2c3e50;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      transition: background-color 0.25s ease;
+    }
+
+    .gst-value:empty {
+      color: #a0a9b8;
+      font-style: italic;
+    }
+
+    /* Full width item for Total GST */
+    .gst-item.total-gst {
+      grid-column: 1 / -1;
+    }
+
+    /* Alert container */
+    #alert-container {
+      max-width: 1024px;
+      margin: 1rem auto;
+      padding: 0 1rem;
+      user-select: none;
+    }
+
+    /* Alerts styling */
+    .alert {
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 1rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
+      user-select: none;
+    }
+
+    /* Smooth fadeout animation for alerts */
+    .alert.fade-out {
+      animation: fadeOut 0.5s forwards;
+    }
+
+    @keyframes fadeOut {
+      to {
+        opacity: 0;
+        max-height: 0;
+        margin: 0;
+        padding: 0 1rem;
+      }
+    }
+  </style>
+</head>
+
+<main id="main">
+<body>
+
+
+    {% if messages %}
+    <div id="alert-container" role="alert" aria-live="polite" aria-atomic="true">
+      {% for message in messages %}
+      <div class="alert {% if 'success' in message.tags %}alert-success{% else %}alert-danger{% endif %} alert-dismissible fade show"
+        role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <script>
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          const alerts = document.querySelectorAll('#alert-container .alert');
+          alerts.forEach(alert => {
+            alert.classList.add('fade-out');
+            alert.addEventListener('animationend', () => alert.remove());
+          });
+        }, 3500);
+      });
+    </script>
+    {% endif %}
+
+    <section class="card-gst" aria-label="GST Details Card">
+      <div class="gst-grid" role="list">
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="invoice_number">Invoice Number</label>
+          <div id="invoice_number" class="gst-value" tabindex="0">{{ gst.invoice_number|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="date">Date</label>
+          <div id="date" class="gst-value" tabindex="0">{{ gst.date|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="month">Month</label>
+          <div id="month" class="gst-value" tabindex="0">{{ gst.month|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="vehicle_name">Vehicle Name</label>
+          <div id="vehicle_name" class="gst-value" tabindex="0">{{ gst.vehicle_name|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="vehicle_number">Vehicle Number</label>
+          <div id="vehicle_number" class="gst-value" tabindex="0">{{ gst.vehicle_number|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="purchase_amount">Purchase Amount</label>
+          <div id="purchase_amount" class="gst-value" tabindex="0">{{ gst.purchase_amount|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="pa_type">PA Payment Type</label>
+          <div id="pa_type" class="gst-value" tabindex="0">{{ gst.pa_type|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="purchase_amount_adv">Cash (Purchase Amount Adv)</label>
+          <div id="purchase_amount_adv" class="gst-value" tabindex="0">{{ gst.purchase_amount_adv|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="pa_transaction_id">PA Transaction ID</label>
+          <div id="pa_transaction_id" class="gst-value" tabindex="0">{{ gst.pa_transaction_id|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="hsn_no">HSN No</label>
+          <div id="hsn_no" class="gst-value" tabindex="0">{{ gst.hsn_no|default:"-" }}</div>
+        </div>
+        
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="qty">Quantity</label>
+          <div id="qty" class="gst-value" tabindex="0">{{ gst.qty|default:"-" }}</div>
+        </div>
+        
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="unit">Unit</label>
+          <div id="unit" class="gst-value" tabindex="0">{{ gst.unit|default:"-" }}</div>
+        </div>
+        
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="discount">Discount</label>
+          <div id="discount" class="gst-value" tabindex="0">{{ gst.discount|default:"-" }}</div>
+        </div>
+        
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="sale_amount">Sale Amount</label>
+          <div id="sale_amount" class="gst-value" tabindex="0">{{ gst.sale_amount|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="sa_type">SA Payment Type</label>
+          <div id="sa_type" class="gst-value" tabindex="0">{{ gst.sa_type|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="sale_amount_bank">Bank (Sale Amount Bank)</label>
+          <div id="sale_amount_bank" class="gst-value" tabindex="0">{{ gst.sale_amount_bank|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="sale_amount_cash">Cash (Sale Amount Cash)</label>
+          <div id="sale_amount_cash" class="gst-value" tabindex="0">{{ gst.sale_amount_cash|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="sa_transaction_id">SA Transaction ID</label>
+          <div id="sa_transaction_id" class="gst-value" tabindex="0">{{ gst.sa_transaction_id|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="profit">Profit</label>
+          <div id="profit" class="gst-value" tabindex="0">{{ gst.profit|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="gst">GST %</label>
+          <div id="gst" class="gst-value" tabindex="0">{{ gst.gst|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="sgst">SGST</label>
+          <div id="sgst" class="gst-value" tabindex="0">{{ gst.sgst|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item" role="listitem">
+          <label class="gst-label" for="cgst">CGST</label>
+          <div id="cgst" class="gst-value" tabindex="0">{{ gst.cgst|default:"-" }}</div>
+        </div>
+
+        <div class="gst-item total-gst" role="listitem">
+          <label class="gst-label" for="total_gst">Total GST</label>
+          <div id="total_gst" class="gst-value" tabindex="0">{{ gst.total_gst|default:"-" }}</div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+</body>
+
+</html>

@@ -1,0 +1,125 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="container-fluid mt-3">
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <h4 class="fw-semibold text-secondary mb-2 mb-md-0" style="font-size: 1.25rem;">Cancelled Orders Archive</h4>
+    </div>
+
+    <form method="GET" action="" class="mb-4">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input type="text" name="search" class="form-control" placeholder="Search ID or Customer..." value="{{ request.GET.search|default:'' }}" style="max-width: 250px;">
+            
+            <select name="filter" class="form-select" style="max-width: 150px;">
+                <option value="daily" {% if request.GET.filter == 'daily' %}selected{% endif %}>Today</option>
+                <option value="weekly" {% if request.GET.filter == 'weekly' %}selected{% endif %}>Last 7 Days</option>
+                <option value="monthly" {% if request.GET.filter == 'monthly' %}selected{% endif %}>This Month</option>
+                <option value="all" {% if request.GET.filter == 'all' %}selected{% endif %}>All Time</option>
+            </select>
+
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a href="{% url 'cancelled_orders_view' %}" class="btn btn-outline-danger">Clear</a>
+        </div>
+    </form>
+
+    <div class="table-responsive shadow-sm rounded bg-white">
+        <table class="table table-sm table-hover align-middle mb-0 text-secondary" id="cancelledTable">
+            <thead class="table-light small">
+                <tr>
+                    <th class="ps-3">#</th>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Cancelled At</th>
+                    <th>Items (Snapshot)</th>
+                    <th class="text-center">Payment Mode</th>
+                    <th class="text-end pe-3">Total Payment</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td class="ps-3">{{ forloop.counter }}</td>
+                    <td class="fw-bold text-dark">{{ order.original_order_id }}</td>
+                    <td><strong>{{ order.customer_name|default:"Guest" }}</strong></td>
+                    <td>
+                        <div class="small text-dark">{{ order.cancelled_at|date:"Y-m-d" }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ order.cancelled_at|time:"H:i" }}</div>
+                    </td>
+                    <td>
+                        <ul class="list-unstyled mb-0 small" style="font-size: 0.8rem;">
+                            {% for item in order.items_snapshot %}
+                            <li>
+                                <span class="fw-semibold text-dark">{{ item.quantity }}x</span> {{ item.product_name }} 
+                                <span class="text-muted">(@₹{{ item.price }})</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">{{ order.payment_method|upper }}</span>
+                    </td>
+                    <td class="text-end fw-bold text-danger pe-3">₹{{ order.total_amount }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-5 text-muted small">
+                        <p class="mb-0">No cancelled orders found for this period.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+            <tfoot class="table-light small fw-bold">
+                <tr>
+                    <td colspan="6" class="text-end py-3">Total Volume Cancelled:</td>
+                    <td class="text-end text-danger pe-3 py-3" id="grandTotal" style="font-size: 1rem;">₹0.00</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<script>
+    function calculateCancelledTotal() {
+        let grandTotal = 0;
+        // Select only rows that actually contain order data (have the text-danger class in the last cell)
+        const totalCells = document.querySelectorAll('#cancelledTable tbody td.text-danger');
+        
+        totalCells.forEach(cell => {
+            // Remove currency symbol and commas before parsing
+            const amount = parseFloat(cell.textContent.replace(/[₹,]/g, '')) || 0;
+            grandTotal += amount;
+        });
+        
+        const grandTotalDisplay = document.getElementById('grandTotal');
+        if (grandTotalDisplay) {
+            grandTotalDisplay.textContent = '₹' + grandTotal.toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', calculateCancelledTotal);
+</script>
+
+<style>
+    body { background-color: #f9fafb; }
+    h4 { color: #111827; }
+    .table td, .table th { padding: 0.75rem 0.5rem; }
+    .table thead th { font-weight: 600; color: #4b5563; text-transform: uppercase; letter-spacing: 0.025em; }
+    .badge { font-weight: 500; }
+    .shadow-sm { box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06) !important; }
+    .bg-secondary-subtle { background-color: #f3f4f6 !important; }
+    
+    /* Hover effect for rows */
+    .table-hover tbody tr:hover {
+        background-color: #f8fafc;
+    }
+</style>

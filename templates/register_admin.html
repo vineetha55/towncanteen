@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administrator Registration Form</title>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+
+  <style>
+    body {
+      background-color: #f4f6f9;
+    }
+
+    .form-container {
+      background-color: #fff;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      max-width: 900px;
+      margin: auto;
+    }
+
+    h2 {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 30px;
+      color: #333;
+      text-align: center;
+    }
+
+    .message-box {
+      color: red;
+      text-align: center;
+      font-size: 18px;
+      margin-bottom: 20px;
+    }
+
+    .btn-submit {
+      margin-top: 20px;
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+    }
+
+    .footer-text {
+      text-align: center;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <div class="form-container">
+      <h2>Administrator Registration Form</h2>
+
+      <!-- Django Messages -->
+      <div class="message-box">
+        {% if messages %}
+          {% for msg in messages %}
+            {{ msg }}
+          {% endfor %}
+        {% endif %}
+      </div>
+
+      <form method="post" action="{% url 'adminn' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <!-- Row 1 -->
+        <div class="form-row">
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Upload Photo</label>
+              <input type="file" name="photo" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Full Name</label>
+              <input type="text" name="first_name" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Username</label>
+              <input type="text" name="user_name" class="form-control" required>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Row 2 -->
+        <div class="form-row">
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Contact Number</label>
+              <input type="text" name="mobile_number" class="form-control"
+                     pattern="^(?!000)[0-9]{10}$"
+                     title="Please enter a valid 10-digit mobile number"
+                     required>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" name="email" class="form-control"
+                     pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
+                     required>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>GSTIN</label>
+              <input type="text" name="gstin" class="form-control" placeholder="GSTIN">
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Row 3 -->
+        <div class="form-row">
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Address</label>
+              <input type="text" name="address" class="form-control" placeholder="Address">
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Password</label>
+              <input type="password" name="psw" id="newPassword"
+                     class="form-control"
+                     oninput="validatePassword()"
+                     pattern="^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\\d)(?=.*[!@#$%^&*()_+{}|:;<>,.?[\\]\\-]).{8,}$"
+                     title="Password must be at least 8 characters long with uppercase, lowercase, number & symbol."
+                     required>
+            </div>
+          </div>
+
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Re-enter Password</label>
+              <input type="password" name="confirm_psw" id="renewPassword"
+                     class="form-control" oninput="validatePassword()" required>
+              <small id="passwordHelp" class="form-text"></small>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Hidden Role -->
+        <input type="hidden" name="adminn1" value="admin">
+
+        <!-- Submit Button -->
+        <button type="submit" class="btn btn-primary btn-submit" id="changePasswordBtn" disabled>
+          Save Details
+        </button>
+
+      </form>
+
+      <div class="footer-text">
+        <p class="small mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    function validatePassword() {
+      var newPassword = document.getElementById("newPassword").value;
+      var renewPassword = document.getElementById("renewPassword").value;
+      var passwordHelp = document.getElementById("passwordHelp");
+      var changePasswordBtn = document.getElementById("changePasswordBtn");
+
+      if (newPassword === renewPassword && newPassword.trim() !== "") {
+        passwordHelp.textContent = "Passwords match!";
+        passwordHelp.style.color = "green";
+        changePasswordBtn.disabled = false;
+      } else {
+        passwordHelp.textContent = "Passwords do not match.";
+        passwordHelp.style.color = "red";
+        changePasswordBtn.disabled = true;
+      }
+    }
+  </script>
+
+</body>
+</html>

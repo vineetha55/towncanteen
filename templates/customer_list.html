@@ -1,0 +1,161 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+<div class="container mt-4">
+
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <h4 class="fw-semibold text-secondary mb-2 mb-md-0">Customer Directory</h4>
+        <button class="btn btn-primary btn-sm" onclick="openModal()">Add Customer</button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="row g-2 mb-3">
+        <div class="col-md-4 col-12">
+            <input type="text" id="customerSearch" class="form-control form-control-sm" placeholder="Search by name, contact or address...">
+        </div>
+        <div class="col-md-2 col-6">
+            <button class="btn btn-secondary btn-sm w-100" id="resetSearch">Reset</button>
+        </div>
+    </div>
+
+    <!-- Customer Table -->
+    <div class="table-responsive shadow-sm rounded bg-white">
+        <table class="table table-sm table-striped align-middle mb-0" id="customerTable">
+            <thead class="table-light small text-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Contact</th>
+                    <th>Address</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for customer in customers %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ customer.name }}</td>
+                    <td>{{ customer.contact }}</td>
+                    <td>{{ customer.address }}</td>
+                    <td class="text-end">
+             <!-- Edit Button: icon only, no background -->
+<button class="btn btn-sm  p-0 me-2"
+onclick="openModal({{ customer.id }}, '{{ customer.name|escapejs }}', '{{ customer.contact|escapejs }}', '{{ customer.address|escapejs }}')"
+title="Edit">
+<i class="bi bi-pencil fs-5"></i>
+</button>
+
+<!-- Delete Button: icon only, no background -->
+<form action="{% url 'delete_customer' customer.id %}" method="post" class="d-inline delete-form">
+{% csrf_token %}
+<button type="button" class="btn btn-sm danger p-0 delete-btn" title="Delete">
+    <i style="color: red;" class="bi bi-trash fs-5"></i>
+</button>
+</form>
+
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted">No customers found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Customer Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content p-4 shadow-sm">
+      <h5 class="modal-title mb-3" id="modalTitle">Add Customer</h5>
+      <form method="post" id="customerForm">
+        {% csrf_token %}
+        <input type="hidden" name="customer_id" id="customer_id">
+        <div class="mb-3">
+            <label class="form-label">Name</label>
+            <input type="text" name="name" class="form-control" id="name" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Contact</label>
+            <input type="text" name="contact" class="form-control" id="contact" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Address</label>
+            <input type="text" name="address" class="form-control" id="address">
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success" id="submitBtn">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    // Open Add/Edit Modal
+    function openModal(id='', name='', contact='', address='') {
+        document.getElementById('customer_id').value = id;
+        document.getElementById('name').value = name;
+        document.getElementById('contact').value = contact;
+        document.getElementById('address').value = address;
+
+        document.getElementById('modalTitle').textContent = id ? 'Edit Customer' : 'Add Customer';
+        document.getElementById('submitBtn').textContent = id ? 'Update' : 'Add';
+
+        document.getElementById('customerForm').action = id
+            ? "{% url 'edit_customer' 0 %}".replace('0', id)
+            : "{% url 'add_customer' %}";
+
+        new bootstrap.Modal(document.getElementById('customerModal')).show();
+    }
+
+    // Delete confirmation
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            Swal.fire({
+                title: 'Delete this customer?',
+                text: "This action is permanent.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Delete'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    this.closest('form').submit();
+                }
+            });
+        });
+    });
+
+    // Search filter
+    document.getElementById('customerSearch').addEventListener('input', function() {
+        const query = this.value.toLowerCase();
+        document.querySelectorAll('#customerTable tbody tr').forEach(row => {
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(query) ? '' : 'none';
+        });
+    });
+
+    document.getElementById('resetSearch').addEventListener('click', function() {
+        document.getElementById('customerSearch').value = '';
+        document.querySelectorAll('#customerTable tbody tr').forEach(row => row.style.display = '');
+    });
+</script>
+
+<style>
+h4, h5 { color: #374151; }
+.table td, .table th { padding: 0.5rem; font-size: 0.875rem; }
+.table thead th { font-weight: 600; }
+.shadow-sm { box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+.btn-sm { font-size: 0.8rem; }
+</style>

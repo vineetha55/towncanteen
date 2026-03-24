@@ -1,0 +1,1365 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POS | Restaurant</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+body { font-family: 'Poppins', sans-serif; background: #f2f4f7; }
+#no-results { text-align:center; padding:20px; color:#888; display:none; }
+.product-card { background:#fff; padding:8px; border-radius:12px; cursor:pointer; text-align:center; transition:.15s; box-shadow:0 3px 10px rgba(0,0,0,.06); }
+.product-card:hover { transform: translateY(-3px); }
+.product-img { width:100%; height:100px; border-radius:8px; object-fit:cover; }
+.cart-box { background:#fff; padding:15px; box-shadow:0 4px 14px rgba(0,0,0,.08); position:fixed; top:55px; height:650px; overflow-y:auto; z-index:999; }
+.search-bar input { border-radius:8px; padding:6px; width:100%; max-width:400px; }
+.category-filter button { border-radius:25px; margin:2px 2px 2px 0; }
+.payment-dropdown { width:220px; margin-top:10px; }
+.product-scroll-container { max-height:400px; overflow-y:auto; padding-right:5px; scrollbar-width:thin; scrollbar-color:#b1b1b1 #e8e8e8; }
+.product-scroll-container::-webkit-scrollbar { width:6px; }
+.product-scroll-container::-webkit-scrollbar-thumb { background:#b1b1b1; border-radius:10px; }
+.product-scroll-container::-webkit-scrollbar-track { background:#e8e8e8; }
+.cart-scroll-container { max-height:180px; overflow-y:auto; padding-right:5px; scrollbar-width:thin; scrollbar-color:#b5b5b5 #f0f0f0; }
+.cart-scroll-container::-webkit-scrollbar { width:6px; }
+.cart-scroll-container::-webkit-scrollbar-thumb { background:#b5b5b5; border-radius:10px; }
+.cart-scroll-container::-webkit-scrollbar-track { background:#f0f0f0; }
+
+@media (max-width:992px){
+    .row.g-3{flex-direction:column;}
+    .col-lg-8,.col-lg-4{width:100%;}
+    .cart-box{position:static;margin-top:20px;max-height:400px;overflow-y:auto;}
+    .product-scroll-container{max-height:300px;}
+}
+@media (max-width:768px){
+    .product-img{height:70px;}
+    .cart-box{padding:10px;max-height:350px;}
+    .product-card{padding:6px;margin-bottom:6px;font-size:.9rem;}
+    .cart-box .payment-section input{font-size:.85rem;padding:4px;}
+    .cart-box .payment-section label{font-size:.8rem;}
+    .cart-header h5{font-size:1.1rem;}
+    #grand-total{font-size:28px;}
+    .category-filter{justify-content:flex-start;overflow-x:auto;gap:5px;}
+    .category-filter button{flex:0 0 auto;}
+}
+@media (max-width:576px){
+    .product-card{padding:5px;font-size:.85rem;}
+    .product-img{height:60px;}
+    #grand-total{font-size:24px;}
+    .cart-box{max-height:300px;}
+    .cart-box .d-flex button{font-size:.7rem;padding:2px 5px;}
+    .cart-box ul#cart-items li div{flex-direction:column;gap:5px;align-items:flex-start;}
+}
+</style>
+</head>
+<body>
+{% include 'staff_nav.html' %}
+<div class="">
+
+  
+  <div class="position-fixed top-0 end-0 p-3" style="z-index: 1055">
+    <div id="toast-container"></div>
+</div>
+
+<script>
+function showToast(message, type='info', delay=3000){
+  const toastId = 'toast-' + Date.now();
+  const toastHTML = `
+    <div id="${toastId}" class="toast align-items-center text-bg-${type} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body">${message}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  `;
+  const container = document.getElementById('toast-container');
+  container.insertAdjacentHTML('beforeend', toastHTML);
+  const toastEl = document.getElementById(toastId);
+  const bsToast = new bootstrap.Toast(toastEl, { delay });
+  bsToast.show();
+  toastEl.addEventListener('hidden.bs.toast', ()=>toastEl.remove());
+}
+</script>
+
+
+    <!-- Search Input -->
+    <div class="mb-3">
+        <input type="text" id="search-input" class="form-control form-control-lg shadow-sm" placeholder="Search items..." onkeyup="searchProducts()" style="width:100%;max-width:400px;">
+    </div>
+    <div class="category-filter mb-3 d-flex flex-wrap gap-1" style="max-width: 60%;">
+        <button class="btn btn-outline-primary btn-sm active" style="min-width: 60px; font-size: 14px;" onclick="filterCategory('')">All</button>
+        {% for cat in categories %}
+            <button class="btn btn-outline-primary btn-sm" style="min-width: 60px; font-size: 14px;" onclick="filterCategory('{{ cat.id }}')">
+                {{ cat.name }}
+            </button>
+        {% endfor %}
+    </div>
+    
+    
+
+    <div class="row g-3">
+        <!-- Products -->
+        <div class="col-lg-8 col-md-12">
+            <div class="product-scroll-container">
+                <div class="row g-3" id="product-list">
+                  {% for product in products %}
+                  <div class="col-lg-3 col-md-4 col-sm-6 col-6 product-item"
+                       data-category="{{ product.category.id }}"
+                       data-name="{{ product.name|lower }}"
+                       data-available="{{ product.is_available|yesno:'true,false' }}">
+                
+                    <div class="product-card p-2 {% if not product.is_available %}opacity-50{% endif %}"
+                         {% if product.is_available %}
+                           onclick="addToCart('{{ product.id }}','{{ product.name }}',{{ product.price }},{{ product.stock|default:0 }})"
+                         {% endif %}>
+                         <img src="{% if product.image %}{{ product.image.url }}{% else %}https://www.creativefabrica.com/wp-content/uploads/2022/04/01/1648822544/Food-Icon-black-version-580x386.jpg{% endif %}" class="product-img">
+                        
+                
+                        <!-- Product Name -->
+                        <h6 class="mb-1">{{ product.name }}</h6>
+                
+                        <!-- Price -->
+                        <div class="text-muted">₹{{ product.price }}</div>
+                
+                        <!-- Availability Badge -->
+                        {% if not product.is_available %}
+                          <span class="badge bg-danger mt-1">Unavailable</span>
+                        {% endif %}
+                
+                    </div>
+                  </div>
+                {% endfor %}
+                
+                </div>
+                <div id="no-results" class="text-center py-3 text-muted" style="display:none;">No items found.</div>
+            </div>
+        </div>
+        <script>
+          let currentCategory = '';
+          let searchQuery = '';
+          
+          function filterCategory(categoryId) {
+              currentCategory = categoryId;
+              updateProductVisibility();
+              // Update active button styling
+              document.querySelectorAll('.category-filter button').forEach(btn => {
+                  btn.classList.remove('active');
+              });
+              const activeBtn = document.querySelector(`.category-filter button[onclick="filterCategory('${categoryId}')"]`);
+              if(activeBtn) activeBtn.classList.add('active');
+          }
+          
+          function searchProducts() {
+              searchQuery = document.getElementById('search-input').value.toLowerCase();
+              updateProductVisibility();
+          }
+          
+          function updateProductVisibility() {
+              const products = document.querySelectorAll('.product-item');
+              let anyVisible = false;
+          
+              products.forEach(product => {
+                  const name = product.dataset.name;
+                  const category = product.dataset.category;
+          
+                  const matchesCategory = currentCategory === '' || category === currentCategory;
+                  const matchesSearch = name.includes(searchQuery);
+          
+                  if(matchesCategory && matchesSearch) {
+                      product.style.display = '';
+                      anyVisible = true;
+                  } else {
+                      product.style.display = 'none';
+                  }
+              });
+          
+              // Show/hide "No results" message
+              document.getElementById('no-results').style.display = anyVisible ? 'none' : 'block';
+          }
+          
+          // Initialize: show all products by default
+          filterCategory('');
+          </script>
+          
+<!-- Cart & Payment -->
+<div class="col-lg-4 col-md-12 d-flex flex-column" style="margin-top: -120px;">
+    <div class="cart-box flex-grow-1 d-flex flex-column">
+  
+      <!-- Cart Header -->
+      <div class="cart-header d-flex justify-content-between align-items-center">
+        <h5 class="m-0"><i class="bi bi-cart-check text-success"></i> Cart</h5>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary btn-sm shadow-sm"style="background-color: #e42f4a;border-color:#e42f4a" onclick="openCustomerModal()">
+            <i class="bi bi-person-fill"></i>&nbsp;Customer
+          </button>
+          <button id="splitBtn" class="btn btn-secondary btn-sm shadow-sm" onclick="openSplitPaymentModal()" style="color:white;" disabled>
+            <i class="bi bi-credit-card-2-front-fill"></i>&nbsp;Split Payment
+          </button>
+        </div>
+      </div>
+<!-- CUSTOMER DISPLAY -->
+<div id="customer_display" class="text-muted mb-2 small">-</div>
+
+<!-- CART ITEMS -->
+<ul id="cart-items" 
+    class="list-group mb-2 flex-grow-1" 
+    style="height: 200px; overflow-y: auto;">
+</ul>
+
+<!-- PAYMENT SECTION -->
+<div class="payment-section">
+
+  <!-- DISCOUNT / SERVICE CHARGE / ROUND OFF -->
+  <div class="row g-2 mb-3">
+
+    <div class="col-4">
+      <label class="form-label mb-0">Disc (₹)</label>
+      <input type="number" 
+             class="form-control form-control-sm" 
+             id="discount" value="0"
+             oninput="renderCart()">
+    </div>
+
+    <div class="col-4">
+      <label class="form-label mb-0">SC (₹)</label>
+      <input type="number" 
+             class="form-control form-control-sm" 
+             id="service_charge" value="0"
+             oninput="renderCart()">
+    </div>
+
+    <div class="col-4">
+      <label class="form-label mb-0">Rnd Off (₹)</label>
+      <input type="number" 
+             class="form-control form-control-sm" 
+             id="round_off" value="0"
+             oninput="renderCart()">
+    </div>
+
+  </div>
+
+  <!-- SUBTOTAL -->
+  <div class="d-flex justify-content-between mb-1 small">
+    <span>Subtotal:</span>
+    <span><span id="subtotal">0.00</span></span>
+  </div>
+
+  <!-- GST ROW -->
+  {% if gst_setting.is_enabled %}
+  <div class="d-flex justify-content-between mb-1 small">
+    <span>SGST:</span>
+    <span>₹<span id="sgst-amount">0.00</span></span>
+  </div>
+
+  <div class="d-flex justify-content-between mb-1 small">
+    <span>CGST:</span>
+    <span>₹<span id="cgst-amount">0.00</span></span>
+  </div>
+  {% endif %}
+
+  <!-- GRAND TOTAL -->
+  <div class="d-flex justify-content-between fw-bold mb-2 align-items-end">
+    <span>Total:</span>
+    <span id="grand-total" style="font-size: 40px;">₹0.00</span>
+  </div>
+
+</div>
+
+  
+        <!-- Payment Methods -->
+        <div class="mb-3">
+          <label class="form-label mb-1 fw-semibold">Payment Method</label>
+          <div class="d-flex gap-2 flex-wrap">
+            <div class="form-check form-check-inline">
+              <input class="form-check-input payment-method" type="radio" name="payment_method" id="pay_cash" value="CASH" checked>
+              <label class="form-check-label" for="pay_cash">Cash</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input payment-method" type="radio" name="payment_method" id="pay_card" value="CARD">
+              <label class="form-check-label" for="pay_card">Card</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input payment-method" type="radio" name="payment_method" id="pay_upi" value="UPI">
+              <label class="form-check-label" for="pay_upi">UPI</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input payment-method" type="radio" 
+                     name="payment_method" id="pay_credit" value="CREDIT" >
+              <label class="form-check-label" for="pay_credit">Credit</label>
+          </div>
+          
+          <script>
+          function updateCreditButton() {
+              const name = document.getElementById("modal_customer_name")?.value.trim() || "";
+              const contact = document.getElementById("modal_customer_contact")?.value.trim() || "";
+          
+              // Enable CREDIT only when customer has name + contact
+              document.getElementById("pay_credit").disabled = !(name !== "" && contact !== "");
+          }
+          
+          // Bind inputs (if they exist)
+          document.getElementById("modal_customer_name")?.addEventListener("input", updateCreditButton);
+          document.getElementById("modal_customer_contact")?.addEventListener("input", updateCreditButton);
+          
+          // Called when selecting an existing customer from search results
+          function selectCustomer(name, contact, address) {
+              document.getElementById("modal_customer_name").value = name;
+              document.getElementById("modal_customer_contact").value = contact;
+              document.getElementById("modal_customer_address").value = address || "";
+          
+              updateCreditButton(); // enable credit if valid
+          }
+          </script>
+          
+            <div class="form-check form-check-inline">
+              <input class="form-check-input payment-method" type="radio" name="payment_method" id="pay_split" value="SPLIT">
+              <label class="form-check-label" for="pay_split">Split</label>
+            </div>
+          </div>
+  
+          <!-- Card Dropdown -->
+          <div id="card-options" class="payment-dropdown" style="display:none;">
+            <select class="form-select" id="card_select">
+              <option value="">Select Card Type</option>
+              <option value="AXIS">Axis Bank</option>
+                <option value="HDFC">HDFC Bank</option>
+                <option value="ICICI">ICICI Bank</option>
+                <option value="SBI">SBI</option>
+            </select>
+          </div>
+  
+          <!-- UPI Dropdown -->
+          <div id="upi-options" class="payment-dropdown" style="display:none;">
+            <select class="form-select" id="upi_select">
+              <option value="">Select UPI App</option>
+              <option value="PHONEPE">PhonePe</option>
+              <option value="GPAY">Google Pay</option>
+              <option value="PAYTM">Paytm</option>
+            </select>
+          </div>
+        </div>
+  
+        <div class="d-flex justify-content-between">
+  <!-- Make sure to include Bootstrap Icons in your <head> if not already -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+<button class="btn btn-secondary btn" style="width:130px;" onclick="resetForm()">
+  <i class="bi bi-arrow-counterclockwise"></i> Reset
+</button>
+<button class="btn btn-primary" style="width:130px;" onclick="confirmOrderOnly()">
+  <i class="bi bi-floppy"></i> Save 
+</button>
+<button class="btn btn-success btn" style="width:130px;" onclick="confirmOrderAndPrint()">
+  <i class="bi bi-printer"></i> Print Bill
+</button>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+
+
+  <!-- Customer Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content p-4 shadow-sm position-relative">
+
+      <!-- Close button -->
+      <button type="button" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal"></button>
+      <h5 class="mb-3 text-center fw-semibold">Select or Add Customer</h5>
+
+      <!-- Search Input -->
+      <div class="mb-3" id="searchArea">
+        <input type="text" id="customerSearch" class="form-control" placeholder="Search Customer by Name or Contact">
+      </div>
+
+      <!-- Search Results -->
+      <div class="mb-3" id="customerSearchResults" class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+        <table class="table table-bordered table-hover" id="customerResults">
+          <thead class="table-light position-sticky top-0">
+            <tr>
+              <th>Name</th>
+              <th>Contact</th>
+              <th>Address</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <!-- Add Customer Form -->
+      <div id="addCustomerForm" class="d-none">
+        <form method="post" id="customerForm">
+          {% csrf_token %}
+          <input type="hidden" name="customer_id" id="customer_id">
+
+          <div class="mb-3">
+            <label class="form-label">Name</label>
+            <input type="text" name="name" class="form-control" id="name" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Contact</label>
+            <input type="text" name="contact" class="form-control" id="contact" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Address</label>
+            <input type="text" name="address" class="form-control" id="address">
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-3">
+            <button type="button" class="btn btn-secondary" id="cancelAddCustomer">Cancel</button>
+            <button type="submit" class="btn btn-success" id="submitBtn">Save</button>
+          </div>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const modalEl = document.getElementById("customerModal");
+  const customerModal = new bootstrap.Modal(modalEl);
+
+  const searchInput = document.getElementById("customerSearch");
+  const resultsBody = document.querySelector("#customerResults tbody");
+
+  const searchArea = document.getElementById("searchArea");
+  const searchResults = document.getElementById("customerSearchResults");
+  const addFormArea = document.getElementById("addCustomerForm");
+
+  const cancelAddCustomer = document.getElementById("cancelAddCustomer");
+
+  // Switch to Add Customer form
+  function showAddCustomerForm() {
+    searchArea.classList.add("d-none");
+    searchResults.classList.add("d-none");
+    addFormArea.classList.remove("d-none");
+    searchInput.value = "";
+  }
+
+  // Back to search area
+  cancelAddCustomer.addEventListener("click", () => {
+    addFormArea.classList.add("d-none");
+    searchArea.classList.remove("d-none");
+    searchResults.classList.remove("d-none");
+  });
+
+  // Escape HTML
+  function escapeHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;")
+                          .replace(/</g, "&lt;")
+                          .replace(/>/g, "&gt;");
+  }
+
+  // Render search results
+  function renderCustomerResults(data) {
+    resultsBody.innerHTML = "";
+
+    if (!data || data.length === 0) {
+      resultsBody.innerHTML = `
+        <tr>
+          <td colspan="4" class="text-center">
+            No customers found. 
+            <button class="btn btn-primary btn-sm mt-2" id="noFoundAddBtn">Add New Customer</button>
+          </td>
+        </tr>`;
+
+      document.getElementById("noFoundAddBtn").onclick = showAddCustomerForm;
+      return;
+    }
+
+    data.forEach(c => {
+      const row = document.createElement("tr");
+
+      const name = escapeHtml(c.name);
+      const contact = escapeHtml(c.contact);
+      const address = escapeHtml(c.address);
+
+      row.innerHTML = `
+        <td>${name}</td>
+        <td>${contact}</td>
+        <td>${address}</td>
+        <td><button class="btn btn-sm btn-primary select-customer-btn">Select</button></td>
+      `;
+
+      row.querySelector(".select-customer-btn").addEventListener("click", () => {
+        STATE.customer = { name, contact, address };
+
+        let disp = document.getElementById("customer_display");
+        if (disp) disp.innerText = `${name}${contact ? " ("+contact+")" : ""}`;
+
+        customerModal.hide();
+      });
+
+      resultsBody.appendChild(row);
+    });
+  }
+
+  // Live search
+  searchInput.addEventListener("input", e => {
+    const query = e.target.value.trim();
+    if (!query) {
+      resultsBody.innerHTML = "";
+      return;
+    }
+
+    fetch(`/search-customer/?q=${encodeURIComponent(query)}`)
+      .then(res => res.json())
+      .then(data => renderCustomerResults(data.results))
+      .catch(err => console.error(err));
+  });
+
+  // Add Customer Form Submit (AJAX POST)
+  document.getElementById("customerForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+
+    const res = await fetch("{% url 'add_customer_ajax' %}", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      STATE.customer = {
+        name: data.customer.name,
+        contact: data.customer.contact,
+        address: data.customer.address
+      };
+
+      let disp = document.getElementById("customer_display");
+      if (disp) disp.innerText = `${data.customer.name} (${data.customer.contact})`;
+
+      customerModal.hide();
+    }
+  });
+
+  // Opens modal externally
+  window.openCustomerModal = () => {
+    addFormArea.classList.add("d-none");
+    searchArea.classList.remove("d-none");
+    searchResults.classList.remove("d-none");
+    searchInput.value = "";
+    resultsBody.innerHTML = "";
+    customerModal.show();
+  };
+
+  // Optional: trigger Add Customer externally
+  window.openAddCustomerForm = showAddCustomerForm;
+});
+</script>
+
+
+    <!-- Split Payment Modal -->
+<div class="modal fade" id="splitPaymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content p-4 shadow-sm position-relative">
+        <button type="button" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal"></button>
+        <h5 class="mb-4 text-center fw-semibold">Split Payment</h5>
+  
+        <!-- Total and Remaining -->
+        <div class="mb-3 fw-semibold">
+          Total Amount: ₹<span id="split-total">0</span>
+          &nbsp; | &nbsp; Remaining: ₹<span id="split-remaining"></span>
+        </div>
+  
+        <!-- Payment Inputs -->
+        <div class="container-fluid">
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-3"><label class="form-label">Cash</label></div>
+            <div class="col-md-3"><input type="number" id="split_cash_amount" class="form-control" min="0" value="0"></div>
+          </div>
+  
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-3"><label class="form-label">Card</label></div>
+            <div class="col-md-3">
+              <select id="split_card_select" class="form-select">
+                <option value="" selected disabled>Select Card</option>
+                <option value="AXIS">Axis Bank</option>
+                <option value="HDFC">HDFC Bank</option>
+                <option value="ICICI">ICICI Bank</option>
+                <option value="SBI">SBI</option>
+              </select>
+            </div>
+            <div class="col-md-3"><input type="number" id="split_card_amount" class="form-control" min="0" value="0"></div>
+          </div>
+  
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-3"><label class="form-label">UPI</label></div>
+            <div class="col-md-3">
+              <select id="split_upi_select" class="form-select">
+                <option value="" selected disabled>Select UPI</option>
+                <option value="PHONEPE">PhonePe</option>
+                <option value="PAYTM">Paytm</option>
+                <option value="GPAY">GPay</option>
+              </select>
+            </div>
+            <div class="col-md-3"><input type="number" id="split_upi_amount" class="form-control" min="0" value="0"></div>
+          </div>
+  
+          <div class="d-none">
+            <div class="row g-3 align-items-end mb-3">
+              <div class="col-md-3"><label class="form-label">Credit</label></div>
+              <div class="col-md-3">
+                <select id="split_credit_select" class="form-select">
+                  <option value="" selected>Select Credit Account</option>
+                  {% for credit in credit_accounts %}
+                  <option value="{{ credit.id }}" data-available="{{ credit.available_credit }}">
+                    {{ credit.name }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-3">
+                <input type="number" id="split_credit_amount" class="form-control" min="0" value="0">
+              </div>
+            </div>
+          </div>
+          
+        <!-- Modal Buttons -->
+        <div class="d-flex justify-content-end mt-4">
+          <button class="btn btn-secondary me-2" data-bs-dismiss="modal">Close</button>
+          <button class="btn btn-primary" onclick="saveSplitPayment()">Save Split</button>
+        </div>
+  
+      </div>
+    </div>
+  </div>
+  
+  
+  
+  <script>
+        document.addEventListener('DOMContentLoaded', function () {
+          const totalEl = document.getElementById('split-total');
+          const remainingEl = document.getElementById('split-remaining');
+        
+          // Define ALL inputs to attach listeners
+          const allInputs = [
+            document.getElementById('split_cash_amount'),
+            document.getElementById('split_card_amount'),
+            document.getElementById('split_upi_amount'),
+            document.getElementById('split_credit_amount') 
+          ];
+        
+          // Define the IDs of inputs that should be SUMMED as IMMEDIATE 'paid'
+          // Credit is explicitly excluded here.
+          const immediatePaymentIds = [
+            'split_cash_amount', 
+            'split_card_amount', 
+            'split_upi_amount'
+          ];
+    
+          function updateRemaining() {
+            const total = parseFloat(totalEl.textContent) || 0;
+            let paid = 0;
+        
+            allInputs.forEach(input => {
+                // ✅ Only sum immediate payments (Cash, Card, UPI)
+                if (immediatePaymentIds.includes(input.id)) {
+                    paid += parseFloat(input.value) || 0;
+                }
+            });
+        
+            const remaining = total - paid;
+            remainingEl.textContent = remaining.toFixed(2);
+            remainingEl.style.color = remaining < 0 ? 'red' : 'black';
+          }
+        
+          updateRemaining();
+          
+          // Add input listeners to ALL fields so the display updates when Credit is modified
+          allInputs.forEach(input => input.addEventListener('input', updateRemaining));
+        });
+    </script>
+    
+
+  
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+
+
+  <script>
+    /* ---------- STATE ---------- */
+    const STATE = {
+      cart: [],
+      customer: { name: '', contact: '', address: '' },
+      payments: [],
+      discountCents: 0,
+      serviceChargeCents: 0,
+      roundOffCents: 0,
+      gstEnabled: {{ gst_setting.is_enabled|yesno:"true,false" }},
+      gstPercentage: parseFloat('{{ gst_setting.gst_percentage|default:"0" }}') || 0,
+      orderId: {{ order_id|default:"null" }},
+      orderData: {{ order_data|default:"{}"|safe }}
+    };
+    
+    /* ---------- UTILITY ---------- */
+    const toNum = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const toCents = v => Math.round(toNum(v) * 100);
+    const fromCents = c => c / 100;
+    const formatMoney = c => '₹' + fromCents(c).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    
+    /* ---------- DOM REFERENCES ---------- */
+    const refs = {
+      cartList: $('#cart-items'),
+      subtotalEl: $('#subtotal'),
+      sgstEl: $('#sgst-amount'),
+      cgstEl: $('#cgst-amount'),
+      grandTotalEl: $('#grand-total'),
+      discountEl: $('#discount'),
+      serviceChargeEl: $('#service_charge'),
+      roundOffEl: $('#round_off'),
+      splitBtn: $('#splitBtn'),
+      splitModalEl: $('#splitPaymentModal'),
+      customerModalEl: $('#customerModal'),
+      customerDisplay: $('#customer-display'),
+      cardOptions: $('#card-options'),
+      upiOptions: $('#upi-options'),
+      splitTotalEl: $('#split-total')
+    };
+    
+    const splitModal = refs.splitModalEl ? new bootstrap.Modal(refs.splitModalEl) : null;
+    const customerModal = refs.customerModalEl ? new bootstrap.Modal(refs.customerModalEl) : null;
+    
+    /* ---------- CSRF ---------- */
+    function getCookie(name) {
+      const cookies = document.cookie ? document.cookie.split('; ') : [];
+      for (const c of cookies) {
+        const [k, ...rest] = c.split('=');
+        if (k === name) return decodeURIComponent(rest.join(''));
+      }
+      return null;
+    }
+    const CSRF_TOKEN = '{{ csrf_token }}' && '{{ csrf_token }}' !== 'None'
+      ? '{{ csrf_token }}'
+      : (getCookie('csrftoken') || getCookie('csrf') || '');
+    
+    /* ---------- STATE UPDATERS ---------- */
+    function readInputsToState() {
+      STATE.discountCents = toCents(refs.discountEl?.value || 0);
+      STATE.serviceChargeCents = toCents(refs.serviceChargeEl?.value || 0);
+      STATE.roundOffCents = toCents(refs.roundOffEl?.value || 0);
+    }
+    
+    /* ---------- CALCULATE TOTALS ---------- */
+    function calcTotalsCents() {
+      const subtotalCents = STATE.cart.reduce((sum, i) => sum + Math.round(toNum(i.price) * 100) * i.qty, 0);
+      const gstAmountCents = STATE.gstEnabled ? Math.round(subtotalCents * (STATE.gstPercentage / 100)) : 0;
+      const sgstCents = Math.round(gstAmountCents / 2);
+      const cgstCents = gstAmountCents - sgstCents;
+      const grandCents = subtotalCents + gstAmountCents + STATE.serviceChargeCents - STATE.discountCents + STATE.roundOffCents;
+      return { subtotalCents, sgstCents, cgstCents, gstAmountCents, grandCents };
+    }
+    
+    /* ---------- RENDER CART ---------- */
+    function renderCart() {
+      refs.cartList.innerHTML = '';
+      if (STATE.cart.length === 0) {
+        refs.cartList.innerHTML = `
+          <li class="list-group-item d-flex flex-column justify-content-center align-items-center text-center text-muted" style="height:200px;">
+            <i class="bi bi-cup-hot" style="font-size:3rem; opacity:.3;"></i>
+            <span style="opacity:.5; margin-top:10px;">Your cart is empty</span>
+          </li>`;
+        updateTotals();
+        return;
+      }
+    
+      STATE.cart.forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item';
+        li.dataset.itemId = item.id;
+        li.innerHTML = `
+          <div class="d-flex align-items-center justify-content-between w-100 flex-wrap">
+            <div class="flex-grow-1 me-2" style="width:80px; word-break:break-word;"><strong>${escapeHtml(item.name)}</strong></div>
+            <div class="d-flex align-items-center gap-2" style="width:120px;">
+              <button class="btn qty-btn btn-outline-secondary btn-sm" data-delta="-1">-</button>
+              <input type="number" class="qty-value form-control text-center" value="${item.qty}" min="1" max="9999" style="width:70px;">
+              <button class="btn qty-btn btn-outline-secondary btn-sm" data-delta="1">+</button>
+            </div>
+            &nbsp;&nbsp;&nbsp;&nbsp;<div class="text-end" style="width:90px;display:none">${formatMoney(Math.round(toNum(item.price)*100)*item.qty)}</div>
+            <div class="ms-2"><button class="btn remove-item btn-danger btn-sm"><i class="bi bi-trash"></i></button></div>
+          </div>`;
+        refs.cartList.appendChild(li);
+      });
+    
+      updateTotals();
+    }
+    
+    /* ---------- UPDATE TOTALS ---------- */
+    function updateTotals() {
+      readInputsToState();
+      const totals = calcTotalsCents();
+      refs.subtotalEl.innerText = formatMoney(totals.subtotalCents);
+      if (STATE.gstEnabled) {
+        refs.sgstEl.innerText = formatMoney(totals.sgstCents);
+        refs.cgstEl.innerText = formatMoney(totals.cgstCents);
+      }
+      refs.grandTotalEl.innerText = formatMoney(totals.grandCents);
+      updateSplitBtnState();
+    }
+    
+    /* ---------- SPLIT PAYMENT ---------- */
+    refs.splitBtn && refs.splitBtn.addEventListener('click', openSplitPaymentModal);
+    
+    function openSplitPaymentModal() {
+      const totals = calcTotalsCents();
+      if (refs.splitTotalEl) refs.splitTotalEl.innerText = fromCents(totals.grandCents).toFixed(2);
+    
+      ['split_cash_amount','split_card_amount','split_upi_amount'].forEach(id => {
+        const el = document.getElementById(id); if(el) el.value='0';
+      });
+      ['split_card_select','split_upi_select'].forEach(id => {
+        const el = document.getElementById(id); if(el) el.value='';
+      });
+    
+      splitModal && splitModal.show();
+    }
+    
+    function saveSplitPayment() {
+      const totalCents = Math.round(parseFloat(refs.splitTotalEl.innerText || '0')*100);
+      const cashCents = toCents($('#split_cash_amount')?.value || 0);
+      const cardCents = toCents($('#split_card_amount')?.value || 0);
+      const upiCents = toCents($('#split_upi_amount')?.value || 0);
+      const cardType = $('#split_card_select')?.value || '';
+      const upiApp = $('#split_upi_select')?.value || '';
+      const enteredCents = cashCents + cardCents + upiCents;
+    
+      if(enteredCents <=0) return showToast('Enter at least one amount','danger');
+    
+      const payments = [];
+      if(cashCents>0) payments.push({method:'CASH', amount:fromCents(cashCents)});
+      if(cardCents>0) payments.push({method:'CARD', amount:fromCents(cardCents), card_type:cardType});
+      if(upiCents>0) payments.push({method:'UPI', amount:fromCents(upiCents), upi_app:upiApp});
+      const remainingCents = totalCents - enteredCents;
+      if(remainingCents>0) payments.push({method:'CREDIT', amount:fromCents(remainingCents)});
+    
+      STATE.payments = payments;
+      showToast('Split payment saved','success');
+      splitModal && splitModal.hide();
+    }
+    
+    /* ---------- SPLIT BUTTON STATE ---------- */
+    function updateSplitBtnState() {
+      const method = $('input[name="payment_method"]:checked')?.value;
+      if(refs.splitBtn) refs.splitBtn.disabled = !(method==='SPLIT' && STATE.cart.length>0);
+    }
+    
+    /* ---------- PAYMENT METHOD CHANGE ---------- */
+    $$('input[name="payment_method"]').forEach(radio => {
+      radio.addEventListener('change', e => {
+        const val = e.target.value;
+        refs.cardOptions && (refs.cardOptions.style.display = val==='CARD'?'block':'none');
+        refs.upiOptions && (refs.upiOptions.style.display = val==='UPI'?'block':'none');
+        const totalCents = calcTotalsCents().grandCents;
+        if(val==='CARD') $('#card_amount')?.setAttribute('value',(fromCents(totalCents)).toFixed(2));
+        updateSplitBtnState();
+      });
+    });
+    
+    /* ---------- CART ACTIONS ---------- */
+    function addToCart(id,name,price,stock=99999){
+      if(stock<=0){showToast('Out of stock','danger'); return;}
+      const found = STATE.cart.find(i=>i.id==String(id));
+      if(found) found.qty+=1;
+      else STATE.cart.push({id:String(id),name:String(name),price:toNum(price),qty:1});
+      renderCart();
+    }
+    
+    function removeFromCart(id){
+      STATE.cart = STATE.cart.filter(i=>i.id!==id);
+      renderCart();
+    }
+    
+    /* ---------- DELEGATED LISTENERS ---------- */
+    document.addEventListener('click',e=>{
+      const btn = e.target.closest('.qty-btn');
+      if(btn){
+        const li = btn.closest('li');
+        const itemId = li.dataset.itemId;
+        const delta = parseInt(btn.dataset.delta,10);
+        const input = li.querySelector('.qty-value');
+        let qty = parseInt(input.value,10)||1;
+        qty = Math.max(1,Math.min(9999,qty+delta));
+        const item = STATE.cart.find(i=>i.id==itemId);
+        if(!item) return;
+        item.qty = qty; input.value=qty;
+        renderCart();
+      }
+      const removeBtn = e.target.closest('.remove-item');
+      if(removeBtn){
+        const li = removeBtn.closest('li');
+        removeFromCart(li.dataset.itemId);
+      }
+    });
+    
+    /* ---------- MANUAL QTY INPUT ---------- */
+    document.addEventListener('input', e=>{
+      if(e.target.classList.contains('qty-value')){
+        const input = e.target;
+        const li = input.closest('li');
+        const item = STATE.cart.find(i=>i.id==li.dataset.itemId);
+        if(!item) return;
+        const value = parseInt(input.value,10);
+        if(!isNaN(value)) item.qty = value;
+        li.querySelector('.text-end').innerText = formatMoney(Math.round(toNum(item.price)*100)*item.qty);
+        updateTotals();
+      }
+      if([refs.discountEl, refs.serviceChargeEl, refs.roundOffEl].includes(e.target)) updateTotals();
+    });
+    
+    document.addEventListener('blur', e=>{
+      if(e.target.classList.contains('qty-value')){
+        const input = e.target;
+        const li = input.closest('li');
+        const item = STATE.cart.find(i=>i.id==li.dataset.itemId);
+        if(!item) return;
+        let qty = parseInt(input.value,10)||1;
+        qty=Math.max(1,Math.min(9999,qty));
+        input.value=qty; item.qty=qty;
+        renderCart();
+      }
+    },true);
+    
+    /* ---------- AUTO-SELECT QTY ON FOCUS ---------- */
+    document.addEventListener('focus', e=>{
+      if(e.target.classList.contains('qty-value')) e.target.select();
+    },true);
+    
+    /* ---------- ESCAPE HTML ---------- */
+    function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    
+    /* ---------- TOAST ---------- */
+    function showToast(msg,type='info'){
+      if(!window.bootstrap?.Toast) return alert(msg);
+      const container = $('#toast-container'); if(!container) return;
+      const el = document.createElement('div');
+      el.className = `toast align-items-center text-bg-${type} border-0 mb-2`;
+      el.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+      container.appendChild(el);
+      new bootstrap.Toast(el,{delay:3000}).show();
+      el.addEventListener('hidden.bs.toast',()=>el.remove());
+    }
+    
+    /* ---------- INIT ---------- */
+    document.addEventListener('DOMContentLoaded',()=>{
+      renderCart();
+      updateSplitBtnState();
+    });
+ 
+    /* ---------- TOAST ---------- */
+    function showToast(msg, type='info') {
+      if (!window.bootstrap?.Toast) return alert(msg);
+      const container = $('#toast-container'); if (!container) return;
+      const el = document.createElement('div');
+      el.className = `toast align-items-center text-bg-${type} border-0 mb-2`;
+      el.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+      container.appendChild(el);
+      new bootstrap.Toast(el, { delay: 3000 }).show();
+      el.addEventListener('hidden.bs.toast', () => el.remove());
+    }
+    
+    /* ---------- AUTO-CALCULATE ON PAGE LOAD ---------- */
+    [refs.discountEl, refs.serviceChargeEl, refs.roundOffEl].forEach(el => {
+      el?.addEventListener('input', updateTotals);
+    });
+
+    /* ---------- Payment Controls ---------- */
+    function updatePaymentControls(val) {
+      refs.cardOptions && (refs.cardOptions.style.display = val === 'CARD' ? 'block' : 'none');
+      refs.upiOptions && (refs.upiOptions.style.display = val === 'UPI' ? 'block' : 'none');
+      const totalCents = calcTotalsCents().grandCents;
+      if (val === 'CARD') $('#card_amount')?.setAttribute('value', (fromCents(totalCents)).toFixed(2));
+      updateSplitBtnState();
+    }
+    $$('input[name="payment_method"]').forEach(radio => {
+      radio.addEventListener('change', e => updatePaymentControls(e.target.value));
+    });
+    
+    /* ---------- Customer Modal ---------- */
+    function openCustomerModal() {
+      $('#modal_customer_name').value = STATE.customer.name || '';
+      $('#modal_customer_contact').value = STATE.customer.contact || '';
+      $('#modal_customer_address').value = STATE.customer.address || '';
+      customerModal && customerModal.show();
+    }
+    function saveCustomerDetails() {
+      const name = $('#modal_customer_name').value.trim();
+      const contact = $('#modal_customer_contact').value.trim();
+      const address = $('#modal_customer_address').value.trim();
+      if (!name && !contact) return showToast('Enter customer name or contact', 'danger');
+      STATE.customer = { name, contact, address };
+      refs.customerDisplay.innerText = `${name || '-'} ${contact ? '(' + contact + ')' : ''}`;
+      customerModal && customerModal.hide();
+    }
+    /* ---------- Split Payment Modal (REWRITTEN) ---------- */
+function openSplitPaymentModal() {
+  const totals = calcTotalsCents();
+  refs.splitTotalEl.innerText = fromCents(totals.grandCents).toFixed(2);
+
+  // Reset inputs
+  ['split_cash_amount','split_card_amount','split_upi_amount'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '0';
+  });
+
+  ['split_card_select','split_upi_select'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+
+  splitModal && splitModal.show();
+}
+
+/*  
+  NEW LOGIC:
+  - Do NOT block if values don't match.
+  - Whatever user enters is accepted.
+  - Remaining balance is calculated and stored in STATE.payments as CREDIT.
+*/
+function saveSplitPayment() {
+  const totalCents = Math.round(parseFloat(refs.splitTotalEl.innerText || '0') * 100);
+
+  const cashCents = toCents($('#split_cash_amount').value || 0);
+  const cardCents = toCents($('#split_card_amount').value || 0);
+  const upiCents  = toCents($('#split_upi_amount').value  || 0);
+
+  const cardType = $('#split_card_select')?.value || '';
+  const upiApp   = $('#split_upi_select')?.value   || '';
+
+  const enteredCents = cashCents + cardCents + upiCents;
+
+  if (enteredCents <= 0) return showToast('Enter at least one amount', 'danger');
+
+  let payments = [];
+
+  if (cashCents > 0) payments.push({ method: 'CASH', amount: fromCents(cashCents) });
+  if (cardCents > 0) payments.push({ method: 'CARD', amount: fromCents(cardCents), card_type: cardType });
+  if (upiCents > 0)  payments.push({ method: 'UPI', amount:  fromCents(upiCents), upi_app: upiApp });
+
+  /* 
+     NEW: Auto-compute remaining balance and push CREDIT entry
+     Example:
+       Total = 1000
+       User enters = 600
+       Remaining = 400 → saved as CREDIT
+  */
+  const remainingCents = totalCents - enteredCents;
+
+  if (remainingCents > 0) {
+    payments.push({
+      method: 'CREDIT',
+      amount: fromCents(remainingCents)
+    });
+  }
+
+  STATE.payments = payments;
+
+  showToast('Split payment saved', 'success');
+  splitModal && splitModal.hide();
+}
+/* ---------- Confirm Order (CORRECTED) ---------- */
+function confirmOrder() {
+  if (!STATE.cart || STATE.cart.length === 0) {
+    return showToast('Cart empty', 'danger');
+  }
+
+  const pm = $('input[name="payment_method"]:checked');
+  const method = pm.length ? pm.val() : 'CASH';
+
+  const totals = calcTotalsCents();
+  const grandCents = totals.grandCents;
+  let payments = [];
+
+  if (method === 'SPLIT') {
+    if (!STATE.payments || STATE.payments.length === 0) {
+      return showToast('Please save split payment details first', 'danger');
+    }
+    payments = STATE.payments.slice(); // includes CREDIT automatically
+  }
+  else if (method === 'CASH') {
+    payments.push({ method: 'CASH', amount: fromCents(grandCents) });
+  }
+  else if (method === 'CARD') {
+    const cardType = $('#card_select').val() || 'CARD';
+    payments.push({ method: 'CARD', amount: fromCents(grandCents), card_type: cardType });
+  }
+  else if (method === 'UPI') {
+    const upiApp = $('#upi_select').val() || 'UPI';
+    payments.push({ method: 'UPI', amount: fromCents(grandCents), upi_app: upiApp });
+  }
+  else if (method === 'CREDIT') {
+    payments.push({ method: 'CREDIT', amount: fromCents(grandCents) });
+  }
+
+  submitOrderFetch(buildOrderPayload(method, payments));
+}
+
+/* ============================================================
+   CONFIRM ORDER - SAVE ONLY (NO PRINT)
+============================================================ */
+
+function confirmOrderOnly() {
+
+if (STATE.cart.length === 0)
+  return showToast('Cart empty', 'danger');
+
+const pm = document.querySelector('input[name="payment_method"]:checked');
+const method = pm ? pm.value : 'CASH';
+
+const totals = calcTotalsCents();
+const grandCents = totals.grandCents;
+
+let payments = preparePayments(method, grandCents);
+if (!payments) return; // stop if validation fails
+
+const payload = buildOrderPayload(method, payments);
+
+submitOrder(payload, false);   // 🔥 false = DO NOT PRINT
+}
+
+
+/* ============================================================
+ CONFIRM ORDER - SAVE + PRINT
+============================================================ */
+function confirmOrderAndPrint() {
+    if (STATE.cart.length === 0) {
+        return showToast('Cart empty', 'danger');
+    }
+
+    const pm = document.querySelector('input[name="payment_method"]:checked');
+    const method = pm ? pm.value : 'CASH';
+
+    const totals = calcTotalsCents();
+    const grandCents = totals.grandCents;
+
+    let payments = preparePayments(method, grandCents);
+    if (!payments) return;
+
+    const payload = buildOrderPayload(method, payments);
+
+    // Tell printer to print 2 copies
+    payload.copies = 2;
+
+    submitOrder(payload, true); // single call, prints 2 copies
+}
+
+/* ============================================================
+ PREPARE PAYMENT LOGIC
+============================================================ */
+
+function preparePayments(method, grandCents) {
+
+let payments = [];
+
+if (method === 'SPLIT') {
+
+  if (STATE.payments.length === 0) {
+    showToast('Please save split payment details first', 'danger');
+    return null;
+  }
+
+  payments = STATE.payments.slice();
+}
+
+else if (method === 'CASH') {
+  payments.push({ method: 'CASH', amount: fromCents(grandCents) });
+}
+
+else if (method === 'CARD') {
+  const cardType = document.querySelector('#card_select')?.value || 'CARD';
+  payments.push({
+    method: 'CARD',
+    amount: fromCents(grandCents),
+    card_type: cardType
+  });
+}
+
+else if (method === 'UPI') {
+  const upiApp = document.querySelector('#upi_select')?.value || 'UPI';
+  payments.push({
+    method: 'UPI',
+    amount: fromCents(grandCents),
+    upi_app: upiApp
+  });
+}
+
+else if (method === 'CREDIT') {
+  payments.push({ method: 'CREDIT', amount: fromCents(grandCents) });
+}
+
+return payments;
+}
+
+
+/* ============================================================
+ BUILD ORDER PAYLOAD
+============================================================ */
+
+function buildOrderPayload(paymentMethod, paymentsArray = []) {
+
+readInputsToState();
+
+return {
+  order_id: STATE.orderId || null,
+  customer: { ...STATE.customer },
+
+  cart: STATE.cart.map(item => ({
+    id: item.id,
+    name: item.name,
+    price: Number(toNum(item.price).toFixed(2)),
+    qty: item.qty
+  })),
+
+  discount: Number(fromCents(STATE.discountCents).toFixed(2)),
+  service_charge: Number(fromCents(STATE.serviceChargeCents).toFixed(2)),
+  round_off: Number(fromCents(STATE.roundOffCents).toFixed(2)),
+  gst: STATE.gstEnabled ? STATE.gstPercentage : 0,
+
+  payment_method: paymentMethod,
+  payments: paymentsArray
+};
+}
+
+
+/* ============================================================
+ SUBMIT ORDER (COMMON FUNCTION)
+============================================================ */
+
+function submitOrder(orderData, shouldPrint = false) {
+
+fetch("{% url 'submit_order' %}", {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-CSRFToken': CSRF_TOKEN
+  },
+  body: JSON.stringify(orderData)
+})
+
+.then(async res => {
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch { return { success: false, error: 'Invalid server response' }; }
+})
+
+.then(res => {
+
+  if (!res.success) {
+    showToast(res.error || 'Something went wrong', 'danger');
+    return;
+  }
+
+  showToast('Order Saved Successfully', 'success');
+
+  // ✅ PRINT ONLY IF TRUE
+  if (shouldPrint) {
+    const printUrl = "{% url 'print_bill' 0 %}".replace('0', res.order_id);
+    window.open(printUrl, '_blank');
+  }
+
+  resetForm();
+})
+
+.catch(err => {
+  showToast('Network error', 'danger');
+  console.error(err);
+});
+}
+
+
+/* ============================================================
+ RESET FORM
+============================================================ */
+
+function resetForm() {
+
+STATE.cart = [];
+STATE.payments = [];
+STATE.customer = { name: '', contact: '', address: '' };
+
+renderCart();
+
+if (refs?.customerDisplay)
+  refs.customerDisplay.innerText = '-';
+
+document.querySelector('input[name="payment_method"][value="CASH"]')?.click();
+}
+
+
+/* ============================================================
+ ON LOAD
+============================================================ */
+
+document.addEventListener('DOMContentLoaded', () => {
+renderCart();
+updateSplitBtnState();
+});
+    </script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+      
+          // ---- CHECK IF ORDER_DATA EXISTS ----
+          let ORDER_DATA = {{ order_data|safe }};   // <-- VERY IMPORTANT
+      
+          if (!ORDER_DATA) {
+              console.log("No existing order loaded.");
+              return;
+          }
+      
+          console.log("Loaded ORDER DATA:", ORDER_DATA);
+      
+          // =============================
+          // LOAD CUSTOMER
+          // =============================
+          document.getElementById("customer-name").value = ORDER_DATA.customer.name || "";
+          document.getElementById("customer-phone").value = ORDER_DATA.customer.contact || "";
+          if (document.getElementById("customer-email"))
+              document.getElementById("customer-email").value = ORDER_DATA.customer.email || "";
+      
+          // =============================
+          // LOAD CART ITEMS
+          // =============================
+          ORDER_DATA.cart.forEach(item => loadExistingCartItem(item));
+      
+          // =============================
+          // LOAD PAYMENTS
+          // =============================
+          ORDER_DATA.payments.forEach(p => loadExistingPayment(p));
+      
+          // =============================
+          // LOAD TOTAL FIELDS
+          // =============================
+          document.getElementById("subtotal").innerText = ORDER_DATA.subtotal.toFixed(2);
+          document.getElementById("discount").value = ORDER_DATA.discount.toFixed(2);
+          document.getElementById("service_charge").value = ORDER_DATA.service_charge.toFixed(2);
+          document.getElementById("round_off").value = ORDER_DATA.round_off.toFixed(2);
+      
+          document.getElementById("sgst").innerText = ORDER_DATA.sgst.toFixed(2);
+          document.getElementById("cgst").innerText = ORDER_DATA.cgst.toFixed(2);
+      
+          document.getElementById("grand_total").innerText = ORDER_DATA.total.toFixed(2);
+      
+      });
+      </script>
+      

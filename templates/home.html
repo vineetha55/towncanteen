@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>Town Canteen</title>
+
+  {% load static %}
+
+  <!-- WhatsApp / Facebook / Social Share Preview -->
+  <meta property="og:title" content="Town Canteen">
+  <meta property="og:description" content="Order Food – Fast, Simple & Easy.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://towncanteen.com/">
+  <meta property="og:image" content="https://towncanteen.com/static/logo1.png">
+  <meta property="og:image:width" content="600">
+  <meta property="og:image:height" content="600">
+
+  <!-- Favicons -->
+  <link href="{% static 'logo1.png' %}" rel="icon">
+  <link href="{% static 'logo1.png' %}" rel="apple-touch-icon">
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&family=Poppins:wght@300;400;500;600;700;900&family=Playfair+Display:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Vendor CSS -->
+  <link href="{% static 'static2/assets/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'static2/assets/vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
+  <link href="{% static 'static2/assets/vendor/aos/aos.css' %}" rel="stylesheet">
+  <link href="{% static 'static2/assets/vendor/glightbox/css/glightbox.min.css' %}" rel="stylesheet">
+  <link href="{% static 'static2/assets/vendor/swiper/swiper-bundle.min.css' %}" rel="stylesheet">
+
+  <!-- Main CSS -->
+  <link href="{% static 'static2/assets/css/main.css' %}" rel="stylesheet">
+
+
+  <style>
+    /* Base Nav Styling */
+    #navmenu {
+      position: relative;
+    }
+
+    /* Mobile Fullscreen Navbar (Left Side Alignment) */
+    @media (max-width: 991px) {
+      #navmenu {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.95);
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: flex-start;
+        padding: 80px 30px;
+        transform: translateX(-100%);
+        opacity: 0;
+        visibility: hidden;
+        transition: all 0.5s ease;
+        z-index: 999;
+      }
+
+      #navmenu.active {
+        transform: translateX(0);
+        opacity: 1;
+        visibility: visible;
+      }
+
+      #navmenu ul {
+        list-style: none;
+                background:rgba(0, 0, 0, 0.95);
+        padding: 0;
+        margin: 0;
+        width: 100%;
+      }
+
+      #navmenu ul li {
+        opacity: 0;
+                background:rgba(0, 0, 0, 0.95);
+        transform: translateX(-20px);
+        animation: fadeInLeft 0.6s ease forwards;
+        text-align: left;
+      }
+
+      /* Sequential fade-in animation for links */
+      #navmenu.active ul li:nth-child(1) { animation-delay: 0.2s; }
+      #navmenu.active ul li:nth-child(2) { animation-delay: 0.4s; }
+      #navmenu.active ul li:nth-child(3) { animation-delay: 0.6s; }
+      #navmenu.active ul li:nth-child(4) { animation-delay: 0.8s; }
+      #navmenu.active ul li:nth-child(5) { animation-delay: 1s; }
+
+      @keyframes fadeInLeft {
+        0% { opacity: 0; transform: translateX(-20px); }
+        100% { opacity: 1; transform: translateX(0); }
+      }
+
+      #navmenu ul li a {
+        display: block;
+                background:rgba(0, 0, 0, 0.95);
+        font-size: 1.5rem;
+        color: white;
+        text-decoration: none;
+        padding: 10px 0;
+        transition: color 0.3s ease;
+      }
+
+      #navmenu ul li a:hover {
+                  background:rgba(0, 0, 0, 0.95);
+        color: #ffc107;
+      }
+
+      /* Toggle Icon */
+      .mobile-nav-toggle {
+        position: fixed;
+        top: 20px;
+        background:rgba(0, 0, 0, 0.95);
+        right: 20px;
+        font-size: 2rem;
+        color: white;
+        z-index: 1000;
+        cursor: pointer;
+        transition: transform 0.3s ease;
+      }
+    }
+  </style>
+</head>
+
+<body class="index-page">
+  <header id="header" class="header fixed-top">
+
+    <!-- Topbar -->
+    <div class="topbar d-flex align-items-center">
+      <div class="container d-flex justify-content-center justify-content-md-between">
+        <div class="contact-info d-flex align-items-center">
+          <i class="bi bi-envelope d-flex align-items-center">
+            <a href="mailto:towncanteen@gmail.com">towncanteen@gmail.com</a>
+          </i>
+          <i class="bi bi-phone d-flex align-items-center ms-4"><span>+91 9658745896</span></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Branding + Nav -->
+    <div class="branding d-flex align-items-center">
+      <div class="container position-relative d-flex align-items-center justify-content-between">
+        <a href="#" class="logo d-flex align-items-center me-auto me-xl-0">
+          <img src="{% static 'logo.png' %}" alt="Logo">
+          <h1 class="sitename">Town Canteen</h1>
+        </a>
+
+        <!-- Navigation -->
+        <nav id="navmenu" class="navmenu">
+          <ul>
+            <li><a href="#hero" class="active">Home</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#menu">Menu</a></li>
+            <li><a href="#contact">Contact</a></li>
+            <li><a href="/staff_login">Login</a></li>
+          </ul>
+        </nav>
+
+        <!-- Mobile Toggle -->
+        <i class="mobile-nav-toggle d-xl-none bi bi-list" id="navToggle"></i>
+
+        <!-- Desktop Login Button -->
+        <a class="btn-book-a-table d-none d-xl-block" href="/staff_login">Login</a>
+      </div>
+    </div>
+  </header>
+
+  <script>
+    const nav = document.getElementById('navmenu');
+    const toggle = document.getElementById('navToggle');
+
+    function openNav() {
+      nav.classList.add('active');
+      toggle.classList.remove('bi-x');
+      toggle.classList.add('bi-list');
+    }
+
+    function closeNav() {
+      nav.classList.remove('active');
+      toggle.classList.remove('bi-list');
+      toggle.classList.add('bi-x');
+    }
+
+    toggle.addEventListener('click', () => {
+      nav.classList.contains('active') ? closeNav() : openNav();
+    });
+
+    document.querySelectorAll('#navmenu a').forEach(link => {
+      link.addEventListener('click', closeNav);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && nav.classList.contains('active')) closeNav();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!nav.contains(e.target) && !toggle.contains(e.target) && nav.classList.contains('active')) {
+        closeNav();
+      }
+    });
+  </script>
+
+
+  <main class="main">
+    {% load static %}
+
+
+    <section id="hero" class="hero-section position-relative overflow-hidden" style="height: 90vh;">
+      <div id="heroCarousel" class="carousel slide h-100" data-bs-ride="carousel">
+
+        <div class="carousel-inner h-100">
+
+          <!-- Slide 1 -->
+          <div class="carousel-item active h-100 position-relative">
+            <!-- Image -->
+            <img src="https://kihbja.com/wp-content/uploads/2024/07/11337125_919906888074201_1663467421881292566_o.jpg"
+                 class="d-block w-100 h-100"
+                 style="object-fit: cover;"
+                 alt="Town Canteen Background">
+
+            <!-- Left gradient overlay -->
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                 style="background: linear-gradient(to right, rgba(0,0,0,0.65) 20%, rgba(0,0,0,0.2) 80%, transparent 100%);">
+            </div>
+
+            <!-- Caption -->
+            <div class="carousel-caption d-flex flex-column justify-content-center h-100 text-start ps-5"
+                 style="z-index: 10; max-width: 700px; bottom: auto; top: 0;">
+              <h2 class="fw-bold display-5 mb-3" data-aos="fade-up" data-aos-delay="100">
+                Welcome to <span style="color: #FCBA03;">Town Canteen</span>
+              </h2>
+              <p class="lead text-light opacity-75" data-aos="fade-up" data-aos-delay="200">
+                Discover authentic flavors made fresh every day.
+              </p>
+              <div class="d-flex mt-4" data-aos="fade-up" data-aos-delay="300">
+                <a href="#menu" class="btn btn-warning me-3 px-4 py-2 fw-semibold" style="color: black;">
+                  <i class="bi bi-book-fill me-2"></i> Menu
+                </a>
+                <a href="tel:+91" class="btn btn-outline-light px-4 py-2 fw-semibold">
+                  <i class="bi bi-telephone-fill me-2"></i> Contact
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 2 -->
+          <div class="carousel-item h-100 position-relative">
+            <img src="https://images.indianexpress.com/2023/01/Chai_Samosa.jpg"
+                 class="d-block w-100 h-100"
+                 style="object-fit: cover;"
+                 alt="Delicious Food Background">
+
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                 style="background: linear-gradient(to right, rgba(0,0,0,0.65) 20%, rgba(0,0,0,0.2) 80%, transparent 100%);">
+            </div>
+
+            <div class="carousel-caption d-flex flex-column justify-content-center h-100 text-start ps-5"
+                 style="z-index: 10; max-width: 700px;">
+              <h2 class="fw-bold display-5 mb-3" data-aos="fade-up" data-aos-delay="100">
+                Where Tradition <span style="color: #FCBA03;">Meets Taste</span>
+              </h2>
+              <p class="lead text-light opacity-75 mb-4" data-aos="fade-up" data-aos-delay="200">
+                Freshly cooked, beautifully served — with love in every bite.
+              </p>
+              <a href="#menu" class="btn btn-warning px-4 py-2 fw-semibold" style="color: black;width:150px" data-aos="fade-up" data-aos-delay="300">
+                Explore Menu
+              </a>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Controls -->
+        <button class="carousel-control-prev" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev">
+          <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">Previous</span>
+        </button>
+        <button class="carousel-control-next" type="button" data-bs-target="#heroCarousel" data-bs-slide="next">
+          <span class="carousel-control-next-icon" aria-hidden="true"></span>
+          <span class="visually-hidden">Next</span>
+        </button>
+
+      </div>
+    </section>
+
+<!-- PRODUCTS SECTION (Black Background, 3 Columns Grid - Fits Mobile Screen) -->
+<section class="products-section py-5" style="background-color: #000;">
+  <div class="container">
+    <h3 class="fw-bold text-white mb-4 text-center">Popular Items</h3>
+
+    {% if items %}
+      <div class="products-grid">
+        {% for item in items %}
+          <div class="product-card text-center">
+            {% if item.image %}
+              <img src="{{ item.image.url }}" alt="{{ item.name }}">
+            {% else %}
+              <img src="https://upload.wikimedia.org/wikipedia/commons/1/14/No_Image_Available.jpg" alt="No Image">
+            {% endif %}
+            <div class="p-2">
+              <h6 class="text-white fw-semibold mb-1">{{ item.name }}</h6>
+
+              {% if item.price %}
+                <p class="fw-bold text-warning mb-0">₹{{ item.price }}</p>
+              {% else %}
+                <p class="fw-bold text-warning mb-0">Price not available</p>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-center text-muted">No items available.</div>
+    {% endif %}
+  </div>
+</section>
+
+<style>
+  /* GRID LAYOUT – Desktop 3 Columns */
+  .products-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+
+  /* Tablet – 2 Columns */
+  @media (max-width: 992px) {
+    .products-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  /* Mobile – 3 Columns Fit to Screen */
+  @media (max-width: 768px) {
+    .products-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+    }
+
+    .product-card {
+      border-width: 1.5px;
+    }
+
+    .product-card img {
+      height: 100px;
+    }
+
+    .product-card h6 {
+      font-size: 0.8rem;
+    }
+
+    .product-card p {
+      font-size: 0.75rem;
+    }
+  }
+
+  .product-card {
+    background-color: transparent;
+    border: 2px solid rgba(252, 186, 3, 0.7);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+  }
+
+  .product-card img {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    border-bottom: 2px solid rgba(252, 186, 3, 0.7);
+  }
+
+  .product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0 15px rgba(252, 186, 3, 0.4);
+    border-color: #FCBA03;
+  }
+
+  .product-card h6 {
+    color: #fff;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .product-card p {
+    color: #ccc;
+  }
+
+  /* 🔹 Increase Card Height for Desktop Only */
+  @media (min-width: 993px) {
+    .product-card img {
+      height: 220px; /* Increased height */
+    }
+  }
+</style>
+
+
+    <!-- About Section -->
+    {% load static %}
+
+    <section id="about" class="about section">
+
+      <div class="container" data-aos="fade-up" data-aos-delay="100">
+
+        <div class="row gy-4">
+          <div class="col-lg-6 order-1 order-lg-2">
+            <img src="https://t3.ftcdn.net/jpg/02/87/06/58/360_F_287065825_iHRyZIbelS8p2rQe3FVGcUo8pNR5YSS6.jpg" class="img-fluid about-img" alt="Town Canteen">
+          </div>
+          <div class="col-lg-6 order-2 order-lg-1 content">
+            <h3>Welcome to Town Canteen, Thiruvalla</h3>
+            <p class="fst-italic">
+              Serving delicious and authentic Kerala cuisine right in the heart of Thiruvalla.
+            </p>
+            <ul>
+              <li><i class="bi bi-check2-all"></i> <span>Freshly prepared traditional Kerala meals using local ingredients.</span></li>
+              <li><i class="bi bi-check2-all"></i> <span>Cozy dining experience with hygienic and friendly service.</span></li>
+              <li><i class="bi bi-check2-all"></i> <span>Specialty dishes like puttu, kadala curry, appam, and more, loved by locals and visitors alike.</span></li>
+            </ul>
+            <p>
+              At Town Canteen, we combine taste, tradition, and quality. Whether you’re grabbing a quick bite or enjoying a family meal, we ensure a memorable dining experience in Thiruvalla, Kerala.
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+    </section><!-- /About Section -->
+    <!-- Why Us Section -->
+<section id="why-us" class="why-us section">
+
+  <!-- Section Title -->
+  <div class="container section-title" data-aos="fade-up">
+    <h2>WHY US</h2>
+    <p>Why Choose Town Canteen</p>
+  </div><!-- End Section Title -->
+
+  <div class="container">
+
+    <div class="row gy-4">
+
+      <div class="col-lg-4" data-aos="fade-up" data-aos-delay="100">
+        <div class="card-item">
+          <span>01</span>
+          <h4><a href="" class="stretched-link">Fresh Local Ingredients</a></h4>
+          <p>We use fresh, locally sourced ingredients to prepare authentic Kerala dishes that are flavorful and healthy.</p>
+        </div>
+      </div><!-- Card Item -->
+
+      <div class="col-lg-4" data-aos="fade-up" data-aos-delay="200">
+        <div class="card-item">
+          <span>02</span>
+          <h4><a href="" class="stretched-link">Cozy & Hygienic Ambience</a></h4>
+          <p>Enjoy a welcoming and clean dining environment, perfect for families, friends, and casual meals.</p>
+        </div>
+      </div><!-- Card Item -->
+
+      <div class="col-lg-4" data-aos="fade-up" data-aos-delay="300">
+        <div class="card-item">
+          <span>03</span>
+          <h4><a href="" class="stretched-link">Signature Kerala Dishes</a></h4>
+          <p>From puttu and kadala curry to appam and stew, our menu celebrates the authentic flavors of Kerala cuisine.</p>
+        </div>
+      </div><!-- Card Item -->
+
+    </div>
+
+  </div>
+
+</section><!-- /Why Us Section -->
+<!-- Menu Section -->
+<section id="menu" class="menu section">
+
+  <!-- Section Title -->
+  <div class="container section-title" data-aos="fade-up">
+    <h2>Menu</h2>
+    <p>Check Our Tasty Breakfast Menu</p>
+  </div><!-- End Section Title -->
+
+  <div class="container isotope-layout" data-default-filter="*" data-layout="masonry" data-sort="original-order">
+
+    <div class="row" data-aos="fade-up" data-aos-delay="100">
+      <div class="col-lg-12 d-flex justify-content-center">
+        <ul class="menu-filters isotope-filters">
+          <li data-filter="*" class="filter-active">All</li>
+          <li data-filter=".filter-combo">Combos</li>
+          <li data-filter=".filter-items">Breakfast Items</li>
+          <li data-filter=".filter-snacks">Snacks</li>
+          <li data-filter=".filter-drinks">Drinks</li>
+        </ul>
+      </div>
+    </div><!-- Menu Filters -->
+
+    <div class="row isotope-container" data-aos="fade-up" data-aos-delay="200">
+
+      <!-- Combos -->
+      <div class="col-lg-6 menu-item isotope-item filter-combo">
+        <div class="menu-content">
+          <a href="#">Chicken Stew (3pc) + Poori (3pc) + Coffee/Tea</a><span>₹130</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-combo">
+        <div class="menu-content">
+          <a href="#">Puttu + Beef Curry + Coffee/Tea</a><span>₹130</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-combo">
+        <div class="menu-content">
+          <a href="#">Idli (3pc) + Beef Curry + Coffee/Tea</a><span>₹130</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-combo">
+        <div class="menu-content">
+          <a href="#">Extra Poori (1pc)</a><span>₹10</span>
+        </div>
+      </div>
+
+      <!-- Breakfast Items -->
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Puttu</a><span>₹50</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Idiyappam</a><span>₹12</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Idli</a><span>₹10</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Poori</a><span>₹12</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Beef Curry</a><span>₹80</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Chicken Stew</a><span>₹100</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Kadala Curry</a><span>₹80</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Egg Curry</a><span>₹80</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-items">
+        <div class="menu-content">
+          <a href="#">Omelet</a><span>₹20</span>
+        </div>
+      </div>
+
+      <!-- Snacks -->
+      <div class="col-lg-6 menu-item isotope-item filter-snacks">
+        <div class="menu-content">
+          <a href="#">Uzhunnu Vada</a><span>₹10</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-snacks">
+        <div class="menu-content">
+          <a href="#">Onion Vada</a><span>₹10</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-snacks">
+        <div class="menu-content">
+          <a href="#">Banana Fry</a><span>₹10</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-snacks">
+        <div class="menu-content">
+          <a href="#">Bonda</a><span>₹10</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-snacks">
+        <div class="menu-content">
+          <a href="#">Mulaku Bajji</a><span>₹10</span>
+        </div>
+      </div>
+
+      <!-- Drinks & Desserts -->
+      <div class="col-lg-6 menu-item isotope-item filter-drinks">
+        <div class="menu-content">
+          <a href="#">Lime Juice</a><span>₹25</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-drinks">
+        <div class="menu-content">
+          <a href="#">Sarabath</a><span>₹30</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-drinks">
+        <div class="menu-content">
+          <a href="#">Tea</a><span>₹15</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6 menu-item isotope-item filter-drinks">
+        <div class="menu-content">
+          <a href="#">Bournvita Coffee</a><span>₹20</span>
+        </div>
+      </div>
+
+    </div><!-- Menu Container -->
+
+  </div>
+
+</section><!-- /Menu Section -->
+
+    <!-- Contact Section -->
+    <section id="contact" class="contact section">
+
+      <!-- Section Title -->
+      <div class="container section-title" data-aos="fade-up">
+        <h2>Contact</h2>
+        <p>Contact Us</p>
+      </div><!-- End Section Title -->
+
+      <div class="mb-5" data-aos="fade-up" data-aos-delay="200">
+        <iframe style="border:0; width: 100%; height: 400px;" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d59867.53476681747!2d76.5296244598403!3d9.37783871858832!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3b06238b6d16c77f%3A0xcc8edad512d19635!2sThiruvalla%2C%20Kerala!5e1!3m2!1sen!2sin!4v1762876819969!5m2!1sen!2sin" frameborder="0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div><!-- End Google Maps -->
+
+      <div class="container" data-aos="fade-up" data-aos-delay="100">
+
+        <div class="row gy-4">
+
+          <div class="col-lg-4">
+            <div class="info-item d-flex" data-aos="fade-up" data-aos-delay="300">
+              <i class="bi bi-geo-alt flex-shrink-0"></i>
+              <div>
+                <h3>Location</h3>
+                <p>191 Parupallil Building, Revenue Tower Road,<br>thiruvalla, Kerala , India</p>
+              </div>
+            </div><!-- End Info Item -->
+
+            <div class="info-item d-flex" data-aos="fade-up" data-aos-delay="400">
+              <i class="bi bi-telephone flex-shrink-0"></i>
+              <div>
+                <h3>Open Hours</h3>
+                <p>Monday-Sunday:<br>7 am to 6 pm</p>
+              </div>
+            </div><!-- End Info Item -->
+
+            <div class="info-item d-flex" data-aos="fade-up" data-aos-delay="400">
+              <i class="bi bi-telephone flex-shrink-0"></i>
+              <div>
+                <h3>Call Us</h3>
+                <p>+91 08460214826</p>
+              </div>
+            </div><!-- End Info Item -->
+
+            <div class="info-item d-flex" data-aos="fade-up" data-aos-delay="500">
+              <i class="bi bi-envelope flex-shrink-0"></i>
+              <div>
+                <h3>Email Us</h3>
+                <p>towncanteenoffice@gmail.com</p>
+              </div>
+            </div><!-- End Info Item -->
+
+          </div>
+
+          <div class="col-lg-8">
+            <form action="forms/contact.php" method="post" class="php-email-form" data-aos="fade-up" data-aos-delay="200">
+              <div class="row gy-4">
+
+                <div class="col-md-6">
+                  <input type="text" name="name" class="form-control" placeholder="Your Name" required="">
+                </div>
+
+                <div class="col-md-6 ">
+                  <input type="email" class="form-control" name="email" placeholder="Your Email" required="">
+                </div>
+
+                <div class="col-md-12">
+                  <input type="text" class="form-control" name="subject" placeholder="Subject" required="">
+                </div>
+
+                <div class="col-md-12">
+                  <textarea class="form-control" name="message" rows="6" placeholder="Message" required=""></textarea>
+                </div>
+
+                <div class="col-md-12 text-center">
+                  <div class="loading">Loading</div>
+                  <div class="error-message"></div>
+                  <div class="sent-message">Your message has been sent. Thank you!</div>
+
+                  <button type="submit">Send Message</button>
+                </div>
+
+              </div>
+            </form>
+          </div><!-- End Contact Form -->
+
+        </div>
+
+      </div>
+
+    </section><!-- /Contact Section -->
+
+  </main>
+  <footer id="footer" class="footer">
+
+    <div class="container footer-top">
+      <div class="row gy-4">
+
+        <div class="col-lg-4 col-md-6 footer-about">
+          <a href="index.html" class="logo d-flex align-items-center">
+            <span class="sitename">Town Canteen</span>
+          </a>
+          <div class="footer-contact pt-3">
+            <p>191 Parupallil Building, Revenue Tower Road,</p>
+            <p> Thiruvalla-689101, Kerala, INDIA</p>
+            <p class="mt-3"><strong>Phone:</strong> <span>+91 8460214826</span></p>
+            <p><strong>Email:</strong> <span>towncanteenoffice@gmail.com</span></p>
+          </div>
+          <div class="social-links d-flex mt-4">     <a href="#"><i class="bi bi-facebook"></i></a>
+            <a href="#"><i class="bi bi-instagram"></i></a>
+            <a href="#"><i class="bi bi-linkedin"></i></a>
+          </div>
+        </div>
+
+        <div class="col-lg-2 col-md-3 footer-links">
+          <h4>Useful Links</h4>
+          <ul>
+            <li><a href="#">Home</a></li>
+            <li><a href="#">About Us</a></li>
+
+          </ul>
+        </div>
+
+        <div class="col-lg-2 col-md-3 footer-links">
+          <h4>Our Services</h4>
+          <ul>
+            <li><a href="#menu">Menu</a></li>
+            <li><a href="#contact">Contact Us</a></li>
+
+          </ul>
+        </div>
+
+        <div class="col-lg-2 col-md-3 footer-links">
+          <h4>Our Services</h4>
+          <ul>
+            <li><a href="#">Services</a></li>
+            <li><a href="#">Terms of Service</a></li>
+            <li><a href="#">Privacy Policy</a></li>
+          </ul>
+        </div>
+
+
+      </div>
+    </div>
+
+    <div class="container copyright text-center mt-4">
+      <p>© <span>Copyright</span> <strong class="px-1 sitename">Town Canteen</strong> <span>All Rights Reserved</span></p>
+
+    </div>
+
+  </footer>
+
+  <!-- Scroll Top -->
+  <a href="#" id="scroll-top" class="scroll-top d-flex align-items-center justify-content-center"><i class="bi bi-arrow-up-short"></i></a>
+
+  <!-- Preloader -->
+  <div id="preloader"></div>
+
+  {% load static %}
+
+  <!-- Vendor JS Files -->
+  <script src="{% static 'static2/assets/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'static2/assets/vendor/php-email-form/validate.js' %}"></script>
+  <script src="{% static 'static2/assets/vendor/aos/aos.js' %}"></script>
+  <script src="{% static 'static2/assets/vendor/glightbox/js/glightbox.min.js' %}"></script>
+  <script src="{% static 'static2/assets/vendor/imagesloaded/imagesloaded.pkgd.min.js' %}"></script>
+  <script src="{% static 'static2/assets/vendor/isotope-layout/isotope.pkgd.min.js' %}"></script>
+  <script src="{% static 'static2/assets/vendor/swiper/swiper-bundle.min.js' %}"></script>
+
+  <!-- Main JS File -->
+  <script src="{% static 'static2/assets/js/main.js' %}"></script>
+
+
+</body>
+
+</html>

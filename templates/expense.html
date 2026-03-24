@@ -1,0 +1,509 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Expense Management</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+</head>
+
+<body>
+
+<div class="container-fluid mt-4">
+
+<!-- HEADER -->
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+
+<h4 class="fw-semibold text-secondary">Expense List</h4>
+
+<div class="d-flex gap-2">
+
+    <button class="btn btn-outline-success btn-sm" id="exportExcel">
+<i class="bi bi-file-earmark-excel"></i> Excel
+</button>
+
+<button class="btn btn-outline-danger btn-sm"id="exportPDF">
+<i class="bi bi-file-earmark-pdf"></i> PDF
+</button>
+
+<button class="btn btn-danger btn-sm d-flex align-items-center gap-2" id="btnAddExpense">
+<i class="bi bi-plus-circle"></i> Add Expense
+</button>
+
+</div>
+
+</div>
+
+
+<!-- SEARCH + FILTER -->
+
+<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+
+<input type="text" id="searchInput"
+class="form-control form-control-sm"
+placeholder="Search category..."
+style="max-width:160px;">
+
+<select id="filterType"
+class="form-select form-select-sm"
+style="max-width:140px;">
+
+<option value="">All</option>
+<option value="today" selected>Today</option>
+<option value="yesterday">Yesterday</option>
+<option value="week">This Week</option>
+<option value="month">This Month</option>
+<option value="year">This Year</option>
+<option value="custom">Custom</option>
+
+</select>
+
+<input type="date"
+id="startDate"
+class="form-control form-control-sm d-none custom-date"
+style="max-width:140px;">
+
+<input type="date"
+id="endDate"
+class="form-control form-control-sm d-none custom-date"
+style="max-width:140px;">
+
+<button class="btn btn-primary btn-sm" id="applyFilter">
+Apply
+</button>
+
+<button class="btn btn-secondary btn-sm" id="clearFilter">
+Clear Filter
+</button>
+
+</div>
+
+
+<script>
+
+document.getElementById("clearFilter").addEventListener("click", function () {
+location.reload();
+});
+
+</script>
+
+
+<!-- TABLE -->
+
+<div class="table-responsive shadow-sm rounded bg-white">
+
+<table class="table table-sm table-striped align-middle mb-0" id="expenseTable">
+
+<thead class="table-light">
+
+<tr>
+
+<th>#</th>
+<th>Date</th>
+<th>Category</th>
+<th>Description</th>
+<th class="text-end">Amount</th>
+<th class="text-end actions">Actions</th>
+
+</tr>
+
+</thead>
+
+<tbody id="expenseTableBody"></tbody>
+
+<tfoot class="table-light fw-semibold">
+
+<tr>
+
+<td colspan="4" class="text-end">Total</td>
+<td class="text-end" id="totalExpense">₹0.00</td>
+<td class="actions"></td>
+
+</tr>
+
+</tfoot>
+
+</table>
+
+</div>
+
+</div>
+
+
+<!-- MODAL -->
+
+<div class="modal fade" id="expenseModal">
+
+<div class="modal-dialog modal-dialog-centered">
+
+<div class="modal-content">
+
+<form id="expenseForm">
+
+{% csrf_token %}
+
+<input type="hidden" id="expenseId">
+
+<div class="modal-header">
+
+<h5 id="modalTitle">Add Expense</h5>
+
+<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+
+</div>
+
+<div class="modal-body">
+
+<input type="date" id="expenseDate" name="date" class="form-control mb-2" required>
+
+<input type="text" id="expenseCategory" name="category" class="form-control mb-2" placeholder="Category" required>
+
+<input type="number" step="0.01" id="expenseAmount" name="amount" class="form-control mb-2" placeholder="Amount" required>
+
+<textarea id="expenseDescription" name="description" class="form-control" placeholder="Description"></textarea>
+
+</div>
+
+<div class="modal-footer">
+
+<button class="btn btn-danger w-100" type="submit">
+Save
+</button>
+
+</div>
+
+</form>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+    document.addEventListener("DOMContentLoaded", function(){
+    
+    let expenseCache = {};
+    
+    /* ---------------- CSRF ---------------- */
+    
+    function getCookie(name){
+    let cookieValue = null;
+    
+    if(document.cookie){
+    document.cookie.split(';').forEach(function(c){
+    c = c.trim();
+    if(c.startsWith(name + '=')){
+    cookieValue = decodeURIComponent(c.substring(name.length + 1));
+    }
+    });
+    }
+    
+    return cookieValue;
+    }
+    
+    $.ajaxSetup({
+    headers: { "X-CSRFToken": getCookie("csrftoken") }
+    });
+    
+    
+    /* ---------------- LOAD EXPENSE ---------------- */
+    
+    function loadExpense(){
+    
+    let search = $("#searchInput").val();
+    let filter = $("#filterType").val();
+    let start = $("#startDate").val();
+    let end = $("#endDate").val();
+    
+    $.get("{% url 'expense_list' %}",{
+    
+    search: search,
+    filter: filter,
+    start: start,
+    end: end
+    
+    }, function(res){
+    
+    $("#expenseTableBody").empty();
+    
+    expenseCache = {};
+    
+    let index = 1;
+    
+    res.data.forEach(function(item){
+    
+    expenseCache[item.id] = item;
+    
+    $("#expenseTableBody").append(`
+    
+    <tr>
+    <td>${index++}</td>
+    <td>${item.date}</td>
+    <td>${item.category}</td>
+    <td>${item.description || '-'}</td>
+    <td class="text-end amount">${item.amount}</td>
+    
+    <td class="text-end actions">
+    
+    <button class="btn btn-sm btn-outline-primary me-1 editBtn" data-id="${item.id}">
+    <i class="bi bi-pencil"></i>
+    </button>
+    
+    <button class="btn btn-sm btn-outline-danger deleteBtn" data-id="${item.id}">
+    <i class="bi bi-trash"></i>
+    </button>
+    
+    </td>
+    
+    </tr>
+    
+    `);
+    
+    });
+    
+    updateTotal();
+    
+    });
+    
+    }
+    
+    
+    /* ---------------- TOTAL ---------------- */
+    
+    function updateTotal(){
+    
+    let total = 0;
+    
+    $(".amount").each(function(){
+    total += parseFloat($(this).text()) || 0;
+    });
+    
+    $("#totalExpense").text("₹" + total.toFixed(2));
+    
+    }
+    
+    
+    /* ---------------- FILTER EVENTS ---------------- */
+    
+    $("#applyFilter").click(function(){
+    loadExpense();
+    });
+    
+    $("#searchInput").keyup(function(){
+    loadExpense();
+    });
+    
+    $("#clearFilter").click(function(){
+    location.reload();
+    });
+    
+    
+    /* ---------------- CUSTOM DATE SHOW ---------------- */
+    
+    $("#filterType").change(function(){
+    
+    let value = $(this).val();
+    
+    if(value === "custom"){
+    
+    $("#startDate").removeClass("d-none");
+    $("#endDate").removeClass("d-none");
+    
+    }else{
+    
+    $("#startDate").addClass("d-none");
+    $("#endDate").addClass("d-none");
+    
+    }
+    
+    });
+    
+    
+    /* ---------------- ADD EXPENSE ---------------- */
+    
+    $("#btnAddExpense").click(function(){
+    
+    $("#modalTitle").text("Add Expense");
+    
+    $("#expenseForm")[0].reset();
+    
+    $("#expenseId").val("");
+    
+    $("#expenseDate").val(new Date().toISOString().split('T')[0]);
+    
+    new bootstrap.Modal(document.getElementById("expenseModal")).show();
+    
+    });
+    
+    
+    /* ---------------- EDIT EXPENSE ---------------- */
+    
+    $(document).on("click",".editBtn",function(){
+    
+    let id = $(this).data("id");
+    let item = expenseCache[id];
+    
+    $("#modalTitle").text("Edit Expense");
+    
+    $("#expenseId").val(item.id);
+    $("#expenseDate").val(item.date);
+    $("#expenseCategory").val(item.category);
+    $("#expenseAmount").val(item.amount);
+    $("#expenseDescription").val(item.description);
+    
+    new bootstrap.Modal(document.getElementById("expenseModal")).show();
+    
+    });
+    
+    
+    /* ---------------- SAVE EXPENSE ---------------- */
+    
+    $("#expenseForm").submit(function(e){
+    
+    e.preventDefault();
+    
+    let id = $("#expenseId").val();
+    
+    let url = id ?
+    "{% url 'update_expense' 0 %}".replace("0", id)
+    :
+    "{% url 'add_expense' %}";
+    
+    $.post(url, $(this).serialize(), function(res){
+    
+    if(res.status == "success" || res.status == "updated"){
+    
+    loadExpense();
+    
+    bootstrap.Modal.getInstance(document.getElementById("expenseModal")).hide();
+    
+    }else{
+    
+    Swal.fire("Error","Unable to save expense","error");
+    
+    }
+    
+    });
+    
+    });
+    
+    
+    /* ---------------- DELETE EXPENSE ---------------- */
+    
+    $(document).on("click",".deleteBtn",function(){
+    
+    let id = $(this).data("id");
+    
+    Swal.fire({
+    
+    title: "Delete expense?",
+    icon: "warning",
+    showCancelButton: true
+    
+    }).then(function(result){
+    
+    if(result.isConfirmed){
+    
+    $.post("{% url 'delete_expense' 0 %}".replace("0", id),{},function(res){
+    
+    if(res.status == "deleted"){
+    loadExpense();
+    }
+    
+    });
+    
+    }
+    
+    });
+    
+    });
+    
+    
+    /* ---------------- EXPORT EXCEL ---------------- */
+    
+    $("#exportExcel").click(function(){
+    
+    let table = document.getElementById("expenseTable").cloneNode(true);
+    
+    $(table).find(".actions").remove();
+    
+    let wb = XLSX.utils.table_to_book(table,{sheet:"Expense"});
+    
+    XLSX.writeFile(wb,"Expense_Report.xlsx");
+    
+    });
+    
+    
+    /* ---------------- EXPORT PDF ---------------- */
+    
+    $("#exportPDF").click(function(){
+    
+    const { jsPDF } = window.jspdf;
+    
+    let doc = new jsPDF();
+    
+    let rows = [];
+    
+    $("#expenseTableBody tr").each(function(){
+    
+    let row = [];
+    
+    $(this).find("td").each(function(index){
+    
+    if(index != 5){
+    row.push($(this).text());
+    }
+    
+    });
+    
+    rows.push(row);
+    
+    });
+    
+    let total = $("#totalExpense").text();
+    
+    doc.text("Expense Report",14,15);
+    
+    doc.autoTable({
+    
+    head:[["#", "Date","Category","Description","Amount"]],
+    body: rows,
+    startY:20
+    
+    });
+    
+    doc.text("Total Expense : " + total,14,doc.lastAutoTable.finalY + 10);
+    
+    doc.save("Expense_Report.pdf");
+    
+    });
+    
+    
+    /* ---------------- INITIAL LOAD ---------------- */
+    
+    loadExpense();
+    
+    });
+    
+    </script>
+
+</body>
+</html>

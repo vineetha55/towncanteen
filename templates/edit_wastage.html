@@ -1,0 +1,253 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+<div class="container-fluid mt-2">
+    <div class="row">
+        <!-- Product Selection / Wastage Items -->
+        <div class="col-lg-8 col-md-7 col-sm-12">
+            <!-- Search -->
+            <div class="d-flex mb-2">
+                <input type="text" id="searchItems" class="form-control me-2" placeholder="Search products..." style="flex:1;">
+            </div>
+
+            <!-- Category Buttons -->
+            <div class="mb-3 d-flex flex-wrap" id="categoryButtons">
+                <button class="btn btn-outline-primary btn-sm me-1 mb-1 active" data-category="all">All</button>
+                {% for c in categories %}
+                    {% if c.is_available %}
+                        <button class="btn btn-outline-primary btn-sm me-1 mb-1" data-category="{{ c.name|lower }}">
+                            {{ c.name }}
+                        </button>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            <!-- Products Grid -->
+            <div class="row row-cols-2 row-cols-md-4 g-2" id="productCards" style="max-height:70vh; overflow-y:auto;">
+                {% for p in products %}
+                    <div class="col product-card" data-category="{{ p.category.name|default:'uncategorized'|lower }}">
+                        <div class="card h-100 text-center pointer" onclick="addToWastage({{ p.id }}, '{{ p.name|escapejs }}', {{ p.price }})">
+                            {% if p.image %}
+                                <img src="{{ p.image.url }}" class="card-img-top" style="height:100px; object-fit:cover;">
+                            {% else %}
+                                <img src="https://www.creativefabrica.com/wp-content/uploads/2022/04/01/1648822544/Food-Icon-black-version-580x386.jpg" class="card-img-top" style="height:100px; object-fit:cover;">
+                            {% endif %}
+                            <div class="card-body p-2">
+                                <h6 class="card-title mb-1">{{ p.name }}</h6>
+                                <p class="mb-0 fw-bold">₹{{ p.price }}</p>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Wastage Cart -->
+        <div class="col-lg-4 col-md-5 col-sm-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Edit Wastage</h5>
+                </div>
+                <div class="card-body">
+                    <form id="wastageForm" method="post" action="{% url 'wastage_update' wastage.id %}">
+                        {% csrf_token %}
+
+                        <!-- Wastage Items -->
+                        <div id="wastageCart" class="mb-3 p-2 border rounded" style="max-height:60vh; overflow-y:auto;">
+                            {% if wastage.items.all %}
+                                {% for item in wastage.items.all %}
+                                    <div class="d-flex justify-content-between align-items-center mb-1 border-bottom pb-1">
+                                        <span>{{ item.product.name }}</span>
+                                        <div class="d-flex align-items-center gap-1">
+                                            <input type="number" name="quantity[]" value="{{ item.quantity }}" min="1" class="form-control form-control-sm" style="width:60px;" onchange="updateQty({{ item.product.id }}, this.value)">
+                                            <button type="button" class="btn btn-sm btn-danger" onclick="removeItemFromCart({{ item.product.id }})">🗑️</button>
+                                        </div>
+                                        <input type="hidden" name="product_id[]" value="{{ item.product.id }}">
+                                        <input type="hidden" name="price[]" value="{{ item.product.price }}">
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                <p id="emptyCartMessage" class="text-center text-muted my-3">No items added</p>
+                            {% endif %}
+                        </div>
+
+                        <!-- Optional Charges -->
+                        <div class="mb-3 hide-section">
+                            <div class="form-group mb-2">
+                                <label for="disc" class="form-label">Discount (₹)</label>
+                                <input type="number" id="disc" class="form-control" value="0" onchange="calculateTotal()">
+                            </div>
+                        
+                            <div class="form-group mb-2">
+                                <label for="sc" class="form-label">Service Charge (₹)</label>
+                                <input type="number" id="sc" class="form-control" value="0" onchange="calculateTotal()">
+                            </div>
+                        
+                            <div class="form-group mb-2">
+                                <label for="rnd" class="form-label">Round Off (₹)</label>
+                                <input type="number" id="rnd" class="form-control" value="0" onchange="calculateTotal()">
+                            </div>
+                        </div>
+
+                        <!-- Total -->
+                        <p class="fw-bold">Total: <span id="subtotal">₹0.00</span></p>
+
+                        <!-- Buttons -->
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-secondary flex-grow-1" onclick="resetCart()">Reset</button>
+                            <button type="submit" class="btn btn-success flex-grow-1">Update Wastage</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="toastContainer"></div>
+</div>
+
+<style>
+.pointer { cursor: pointer; }
+.product-card .card { transition: transform 0.2s; }
+.product-card .card:hover { transform: scale(1.05); }
+
+#wastageCart::-webkit-scrollbar { width: 5px; }
+#wastageCart::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 5px; }
+
+.hide-section { display: none; }
+</style>
+
+<script>
+// Initialize cart
+let wastageCart = [];
+{% for item in wastage.items.all %}
+wastageCart.push({
+    id: {{ item.product.id }},
+    name: "{{ item.product.name|escapejs }}",
+    qty: {{ item.quantity }},
+    price: {{ item.product.price|default:0 }}
+});
+{% endfor %}
+
+function renderCart() {
+    const container = document.getElementById('wastageCart');
+    container.innerHTML = '';
+    let subtotal = 0;
+
+    if (wastageCart.length === 0) {
+        container.innerHTML = '<p id="emptyCartMessage" class="text-center text-muted my-3">No items added</p>';
+        document.getElementById('subtotal').innerText = '₹0.00';
+        return;
+    }
+
+    wastageCart.forEach(item => {
+        subtotal += item.qty * item.price;
+        const div = document.createElement('div');
+        div.className = 'd-flex justify-content-between align-items-center mb-1 border-bottom pb-1';
+        div.innerHTML = `
+            <span>${item.name}</span>
+            <div class="d-flex align-items-center gap-1">
+                <input type="number" name="quantity[]" value="${item.qty}" min="1" class="form-control form-control-sm" style="width:60px;" onchange="updateQty(${item.id}, this.value)">
+                <button type="button" class="btn btn-sm btn-danger" onclick="removeItemFromCart(${item.id})">🗑️</button>
+            </div>
+            <input type="hidden" name="product_id[]" value="${item.id}">
+            <input type="hidden" name="price[]" value="${item.price}">
+        `;
+        container.appendChild(div);
+    });
+
+    calculateTotal(subtotal);
+}
+
+// Calculate total
+function calculateTotal(subtotal=0) {
+    const disc = parseFloat(document.getElementById('disc').value) || 0;
+    const sc = parseFloat(document.getElementById('sc').value) || 0;
+    const rnd = parseFloat(document.getElementById('rnd').value) || 0;
+    const total = subtotal - disc + sc + rnd;
+    document.getElementById('subtotal').innerText = '₹' + total.toFixed(2);
+}
+
+// Add item
+function addToWastage(id, name, price) {
+    if (!wastageCart.find(i => i.id === id)) {
+        wastageCart.push({id, name, qty:1, price});
+        renderCart();
+        showToast('success', `${name} added to cart`);
+    }
+}
+
+// Remove item
+function removeItemFromCart(id) {
+    const item = wastageCart.find(i => i.id === id);
+    if(item) showToast('warning', `${item.name} removed`);
+    wastageCart = wastageCart.filter(i => i.id !== id);
+    renderCart();
+}
+
+// Update qty
+function updateQty(id, val){
+    const item = wastageCart.find(x => x.id === id);
+    if(item) item.qty = parseInt(val) || 1;
+    renderCart();
+}
+
+// Reset cart
+function resetCart(){
+    if(confirm("Clear all items?")) {
+        wastageCart=[];
+        renderCart();
+        showToast('info', 'Cart cleared');
+    }
+}
+
+// Search + category filter
+function filterProducts() {
+    const searchQuery = document.getElementById('searchItems').value.toLowerCase();
+    const activeCategory = document.querySelector('#categoryButtons button.active').dataset.category.toLowerCase();
+    document.querySelectorAll('.product-card').forEach(card => {
+        const nameMatch = card.textContent.toLowerCase().includes(searchQuery);
+        const categoryMatch = (activeCategory === 'all' || card.dataset.category.toLowerCase() === activeCategory);
+        card.style.display = (nameMatch && categoryMatch) ? '' : 'none';
+    });
+}
+
+// Toast notification
+function showToast(type, message) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-bg-${type} border-0`;
+    toast.role = "alert";
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">${message}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    `;
+    container.appendChild(toast);
+    const bsToast = new bootstrap.Toast(toast, { delay: 3000 });
+    bsToast.show();
+    toast.addEventListener('hidden.bs.toast', () => toast.remove());
+}
+
+// Event listeners
+document.getElementById('searchItems').addEventListener('input', filterProducts);
+document.querySelectorAll('#categoryButtons button').forEach(btn => {
+    btn.addEventListener('click', function(){
+        document.querySelectorAll('#categoryButtons button').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        filterProducts();
+    });
+});
+
+// Form submit: AJAX optional for toast feedback
+document.getElementById('wastageForm').addEventListener('submit', function(e){
+    // optional: can do AJAX submit to show toast without page reload
+});
+
+// Initial render
+renderCart();
+</script>

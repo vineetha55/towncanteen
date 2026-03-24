@@ -1,0 +1,165 @@
+{% load static %}
+{% include 'supplier_nav.html' %}
+{% if has_new_orders %}{% include 'alerts.html' %}{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Edit Product</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 16px rgba(0,0,0,.08);
+    }
+    .category-btn.active {
+      background: #3B82F6;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+<div class="flex h-screen">
+
+  <!-- EDIT FORM -->
+  <section class="flex-1 p-6 overflow-y-auto">
+    <h1 class="text-2xl font-bold mb-4">Edit Product</h1>
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="bg-{{ message.tags }}-100 border-l-4 border-{{ message.tags }}-500 text-{{ message.tags }}-700 p-4 mb-4">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+
+      <!-- Created By -->
+      <div>
+        <label class="block font-semibold">Created By</label>
+        <select name="created_by" class="border p-2 rounded w-full">
+          {% for user in users %}
+            <option value="{{ user.id }}" {% if user.id == product.created_by.id %}selected{% endif %}>{{ user.First_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Category -->
+      <div>
+        <label class="block font-semibold">Category</label>
+        <select name="category_supplier" class="border p-2 rounded w-full">
+          {% for category in categories %}
+            <option value="{{ category.id }}" {% if category.id == product.category_supplier.id %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Name & Price -->
+      <div class="flex gap-4">
+        <div class="flex-1">
+          <label class="block font-semibold">Name</label>
+          <input type="text" name="name" value="{{ product.name }}" class="border p-2 rounded w-full">
+        </div>
+        <div class="flex-1">
+          <label class="block font-semibold">Price</label>
+          <input type="number" name="price" step="0.01" value="{{ product.price }}" class="border p-2 rounded w-full">
+        </div>
+      </div>
+
+      <!-- Stock -->
+      <div>
+        <label class="block font-semibold">Stock</label>
+        <input type="number" name="stock" value="{{ product.stock }}" class="border p-2 rounded w-full">
+      </div>
+
+      <!-- Payment Type -->
+      <div>
+        <label class="block font-semibold mb-1">Payment Type</label>
+        <div class="flex gap-4">
+          {% for pt in payment_types %}
+            <label class="inline-flex items-center">
+              <input type="radio" name="payment_type" value="{{ pt }}" class="form-radio" {% if pt == product.payment_type %}checked{% endif %}>
+              <span class="ml-2">{{ pt|capfirst }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Card Section -->
+      <div id="cardSection" class="{% if product.payment_type != 'card' and product.payment_type != 'split' %}hidden{% endif %}">
+        <label class="block font-semibold mb-1">Card Type</label>
+        <input type="text" name="card_type" value="{{ product.card_type }}" class="border p-2 rounded w-full">
+      </div>
+
+      <!-- UPI Section -->
+      <div id="upiSection" class="{% if product.payment_type != 'upi' and product.payment_type != 'split' %}hidden{% endif %}">
+        <label class="block font-semibold mb-1">UPI Type</label>
+        <input type="text" name="upi_type" value="{{ product.upi_type }}" class="border p-2 rounded w-full">
+      </div>
+
+      <!-- Split Type -->
+      <div id="splitSection" class="{% if product.payment_type != 'split' %}hidden{% endif %}">
+        <label class="block font-semibold mb-1">Split Type</label>
+        <select name="split_type" class="border p-2 rounded w-full">
+          <option value="" {% if not product.split_type %}selected{% endif %}>None</option>
+          <option value="cash_card" {% if product.split_type == 'cash_card' %}selected{% endif %}>Cash + Card</option>
+          <option value="cash_upi" {% if product.split_type == 'cash_upi' %}selected{% endif %}>Cash + UPI</option>
+          <option value="card_upi" {% if product.split_type == 'card_upi' %}selected{% endif %}>Card + UPI</option>
+          <option value="cash_card_upi" {% if product.split_type == 'cash_card_upi' %}selected{% endif %}>Cash + Card + UPI</option>
+        </select>
+      </div>
+
+      <!-- Description -->
+      <div>
+        <label class="block font-semibold">Description</label>
+        <textarea name="description" class="border p-2 rounded w-full">{{ product.description }}</textarea>
+      </div>
+
+      <!-- HSN Code & Tax Rate -->
+      <div class="flex gap-4">
+        <div class="flex-1">
+          <label class="block font-semibold">HSN Code</label>
+          <input type="text" name="hsn_code" value="{{ product.hsn_code }}" class="border p-2 rounded w-full">
+        </div>
+        <div class="flex-1">
+          <label class="block font-semibold">Tax Rate (%)</label>
+          <input type="number" step="0.01" name="tax_rate" value="{{ product.tax_rate }}" class="border p-2 rounded w-full">
+        </div>
+      </div>
+
+      <!-- Image -->
+      <div>
+        <label class="block font-semibold">Product Image</label>
+        <input type="file" name="image" class="border p-2 rounded w-full">
+        {% if product.image %}
+          <img src="{{ product.image.url }}" alt="Product Image" class="mt-2 w-32 h-32 object-cover rounded">
+        {% endif %}
+      </div>
+
+      <button type="submit" class="bg-blue-600 text-white py-2 px-4 rounded mt-4">Update Product</button>
+    </form>
+  </section>
+</div>
+
+<script>
+const paymentRadios = document.querySelectorAll('input[name="payment_type"]');
+const cardSection = document.getElementById('cardSection');
+const upiSection = document.getElementById('upiSection');
+const splitSection = document.getElementById('splitSection');
+
+paymentRadios.forEach(radio => {
+  radio.addEventListener('change', () => {
+    cardSection.classList.toggle('hidden', radio.value !== 'card' && radio.value !== 'split');
+    upiSection.classList.toggle('hidden', radio.value !== 'upi' && radio.value !== 'split');
+    splitSection.classList.toggle('hidden', radio.value !== 'split');
+  });
+});
+</script>
+
+</body>
+</html>

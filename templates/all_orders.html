@@ -1,0 +1,189 @@
+{% load static %}
+{% include 'admin_navbar.html' %}
+
+<style>
+/* ===== GENERAL STYLES ===== */
+.report-title { text-align:left; font-weight:bold; font-size:18px; margin-top:10px; margin-bottom:3px; }
+.report-sub-title { text-align:left; font-size:14px; margin-bottom:15px; }
+.report-table { font-size:13px; border-collapse: collapse; width:100%; margin-bottom:20px; }
+.report-table th, .report-table td { border:1px solid #000; padding:3px 4px; text-align:center; }
+.report-table th { background:#f2f2f2; font-weight:bold; }
+tfoot tr th { background:#fafafa; font-weight:bold; }
+.filter-row input, .filter-row select { font-size:13px; }
+@media (max-width:768px) { .report-table{display:none;} .mobile-card{display:block;border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px;background:#fff;font-size:13px;} .mobile-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #ccc;} .mobile-row:last-child{border-bottom:none;} .mobile-label{font-weight:600;color:#333;} }
+@media (min-width:769px){ .mobile-card{display:none;} }
+</style>
+
+<div class="container mt-3">
+
+    <div class="report-title">COLLECTION STATEMENT</div>
+    <div class="report-sub-title">FROM: {{ start_date }} TO: {{ end_date }}</div>
+
+    <!-- FILTERS -->
+    <form method="get" class="row g-2 mb-3 filter-row">
+        <div class="col-auto">
+            <input type="text" name="search" class="form-control form-control-sm" placeholder="Search Order ID..." value="{{ search }}">
+        </div>
+        <div class="col-auto">
+            <select id="methodSelect" name="method" class="form-select form-select-sm">
+                <option value="">Payment Mode</option>
+                <option value="cash" {% if method == 'cash' %}selected{% endif %}>Cash</option>
+                <option value="upi" {% if method == 'upi' %}selected{% endif %}>UPI</option>
+                <option value="card" {% if method == 'card' %}selected{% endif %}>Card</option>
+            </select>
+        </div>
+        <div class="col-auto" id="upiAppContainer">
+            <select name="upi_app" class="form-select form-select-sm">
+                <option value="">UPI App</option>
+                <option value="gpay" {% if upi_app == 'gpay' %}selected{% endif %}>Google Pay</option>
+                <option value="phonepe" {% if upi_app == 'phonepe' %}selected{% endif %}>PhonePe</option>
+                <option value="paytm" {% if upi_app == 'paytm' %}selected{% endif %}>Paytm</option>
+            </select>
+        </div>
+        <script>
+            function toggleUpiApp() {
+                const method = document.getElementById('methodSelect').value;
+                document.getElementById('upiAppContainer').style.display = (method === 'upi') ? 'block' : 'none';
+            }
+            toggleUpiApp();
+            document.getElementById('methodSelect').addEventListener('change', toggleUpiApp);
+        </script>
+        <div class="col-auto">
+            <select name="date_filter" class="form-select form-select-sm">
+                <option value="all" {% if date_filter == 'all' %}selected{% endif %}>All</option>
+                <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
+                <option value="weekly" {% if date_filter == 'weekly' %}selected{% endif %}>This Week</option>
+                <option value="monthly" {% if date_filter == 'monthly' %}selected{% endif %}>This Month</option>
+                <option value="yearly" {% if date_filter == 'yearly' %}selected{% endif %}>This Year</option>
+                <option value="custom" {% if date_filter == 'custom' %}selected{% endif %}>Custom</option>
+            </select>
+        </div>
+        <div class="col-auto" id="custom-dates" {% if date_filter != 'custom' %}style="display:none"{% endif %}>
+            <div class="row g-2">
+                <div class="col-auto">
+                    <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date }}">
+                </div>
+                <div class="col-auto">
+                    <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date }}">
+                </div>
+            </div>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary btn-sm">Filter</button>
+        </div>
+        <div class="col-auto">
+            <a href="{% url 'all_orders_page' %}" class="btn btn-secondary btn-sm">Clear</a>
+        </div>
+    </form>
+
+    <!-- DESKTOP TABLE -->
+    <table class="report-table">
+        <thead>
+        <tr>
+            <th>#</th>
+            <th>Invoice</th>
+            <th>Payment Mode</th>
+            <th>UPI App</th>
+            <th>Gross</th>
+            <th>Discount</th>
+            <th>Round Off</th>
+            <th>S Charge</th>
+            <th>Net</th>
+            <th>Received</th>
+            <th>Pending</th>
+            <th>Credit</th>
+            <th>User</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for order in orders %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ order.id }}</td>
+            <td>{{ order.payment_method|default:"-" }}</td>
+            <td>
+                {% if order.upi_payments.all %}
+                    {% for upi in order.upi_payments.all %}
+                        {{ upi.upi_app }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                {% else %}-{% endif %}
+            </td>
+            <td>{{ order.subtotal|floatformat:2 }}</td>
+            <td>{{ order.discount|floatformat:2 }}</td>
+            <td>{{ order.round_off|floatformat:2 }}</td>
+            <td>{{ order.service_charge|floatformat:2 }}</td>
+            <td>{{ order.grand_total|floatformat:2 }}</td>
+            <td>{{ order.total_paid|floatformat:2 }}</td>
+            <td>{{ order.pending_amount|floatformat:2 }}</td>
+            <td>
+                {% if order.credit_payments.all %}
+                    {% for credit in order.credit_payments.all %}
+                        {{ credit.amount }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                {% else %}0{% endif %}
+            </td>
+            <td>
+                {% if order.staff and order.staff.registration %}{{ order.staff.registration.First_name }}{% else %}-{% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="13">No orders found.</td></tr>
+        {% endfor %}
+        </tbody>
+
+        {% if totals %}
+        <tfoot>
+        <tr>
+            <th colspan="4">Totals</th>
+            <th>-</th> <!-- Gross subtotal sum not precomputed -->
+            <th>{{ totals.total_discount|floatformat:2 }}</th>
+            <th>{{ totals.total_roundoff|floatformat:2 }}</th>
+            <th>{{ totals.total_service|floatformat:2 }}</th>
+            <th>-</th> <!-- Net total sum not precomputed -->
+            <th>{{ totals.total_paid|floatformat:2 }}</th>
+            <th>-</th> <!-- Pending total can be computed similarly -->
+            <th>{{ totals.total_credit|floatformat:2 }}</th>
+            <th></th>
+        </tr>
+        </tfoot>
+        {% endif %}
+    </table>
+
+    <!-- MOBILE CARDS -->
+    <div class="mobile-cards mt-3">
+        {% for order in orders %}
+        <div class="mobile-card">
+            <div class="mobile-row"><span class="mobile-label">Invoice:</span> <span>{{ order.id }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Payment:</span> <span>{{ order.payment_method|default:"-" }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">UPI App:</span>
+                <span>
+                    {% if order.upi_payments.all %}
+                        {% for upi in order.upi_payments.all %}{{ upi.upi_app }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                    {% else %}-{% endif %}
+                </span>
+            </div>
+            <div class="mobile-row"><span class="mobile-label">Gross:</span> <span>{{ order.subtotal|floatformat:2 }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Discount:</span> <span>{{ order.discount|floatformat:2 }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Round Off:</span> <span>{{ order.round_off|floatformat:2 }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Service:</span> <span>{{ order.service_charge|floatformat:2 }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Net:</span> <span>{{ order.grand_total|floatformat:2 }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Received:</span> <span>{{ order.total_paid|floatformat:2 }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Pending:</span> <span>{{ order.pending_amount|floatformat:2 }}</span></div>
+            <div class="mobile-row"><span class="mobile-label">Credit:</span> <span>
+                {% if order.credit_payments.all %}{% for credit in order.credit_payments.all %}{{ credit.amount }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}0{% endif %}
+            </span></div>
+            <div class="mobile-row">
+                <span class="mobile-label">User:</span>
+                <span>{% if order.staff and order.staff.registration %}{{ order.staff.registration.First_name }}{% else %}-{% endif %}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+<script>
+document.querySelector('select[name="date_filter"]').addEventListener('change', function () {
+    document.getElementById('custom-dates').style.display = this.value === 'custom' ? 'block' : 'none';
+});
+</script>

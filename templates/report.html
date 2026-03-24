@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GST Invoice</title>
+
+  <!-- Bootstrap CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- jQuery and DataTables -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+
+  <!-- SheetJS -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+  <!-- html2pdf -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    body {
+      font-size: 12px;
+      background-color: #f8f9fa;
+      padding: 15px;
+    }
+
+    .invoice-box {
+      background: #fff;
+      padding: 25px;
+      border: 1px solid #dee2e6;
+      border-radius: 5px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .invoice-table th, .invoice-table td {
+      font-size: 10pt;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    @media print {
+      .d-print-none { display: none !important; }
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .table th, .table td { border: 1px solid #000 !important; }
+      .table thead th { background-color: #e6f2ff !important; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="d-print-none">{% include 'admin_navbar.html' %}</div>
+
+<main id="main" style="background-color: white;">
+  <div class="btn-toolbar d-print-none mb-3" role="toolbar">
+    <div class="filter-group me-3">
+      <label for="presetFilter" class="form-label fw-bold">Filter By:</label>
+      <select id="presetFilter" class="form-select form-select-sm w-auto d-inline" onchange="filterTable(this.value)">
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly">Monthly</option>
+        <option value="all" selected>Show All</option>
+        <option value="custom">Custom Date Range</option>
+      </select>
+
+      <label class="ms-3">From:</label>
+      <input type="date" id="fromDate" class="form-control form-control-sm d-inline-block" style="width: 150px;" disabled />
+
+      <label class="ms-3">To:</label>
+      <input type="date" id="toDate" class="form-control form-control-sm d-inline-block" style="width: 150px;" disabled />
+
+      <button class="btn btn-primary btn-sm ms-3" id="applyCustomRange" disabled onclick="applyCustomRange()">Filter</button>
+    </div>
+
+    <form method="POST" action="{% url 'generate_invoice' %}" id="generateInvoiceForm" class="d-inline ms-3">
+      {% csrf_token %}
+      <div id="checkboxContainer"></div>
+      <!-- <button type="button" class="btn btn-success btn-sm" onclick="exportToExcel()">
+        <i class="bi bi-file-earmark-excel"></i> Excel
+      </button>
+      <button type="button" class="btn btn-warning btn-sm" onclick="downloadPDF()">
+        <i class="bi bi-file-earmark-pdf"></i> Download
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">
+        <i class="bi bi-printer"></i> Print
+      </button> -->
+      <button type="submit" class="btn btn-primary btn-sm" onclick="selectFilteredRows()">
+        <i class="bi bi-receipt-cutoff"></i> Generate Invoice
+      </button>
+    </form>
+  </div>
+
+  <section id="invoiceContent">
+    <div class="table-wrapper">
+      <table id="gstTable" class="table table-bordered invoice-table">
+        <thead>
+          <tr>
+            <th>Inv. No</th>
+            <th>Date</th>
+            <th>Vehicle</th>
+            <th>Purchase Amt</th>
+            <th>Cash</th>
+            <th>Sale Amt</th>
+            <th>By Bank</th>
+            <th>By Cash</th>
+            <th>Profit</th>
+            <th>CGST</th>
+            <th>SGST</th>
+            <th>Total GST</th>
+            <th>Invoice</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for gst in gst_records|dictsortreversed:"id" %}
+          <tr data-id="{{ gst.id }}">
+            <td>{{ gst.invoice_number }}</td>
+            <td>{{ gst.date }}</td>
+            <td>{{ gst.vehicle_name }}</td>
+            <td>{{ gst.purchase_amount }}</td>
+            <td>{{ gst.purchase_amount_adv }}</td>
+            <td>{{ gst.sale_amount }}</td>
+            <td>{{ gst.sale_amount_bank }}</td>
+            <td>{{ gst.sale_amount_cash }}</td>
+            <td>{{ gst.profit }}</td>
+            <td>{{ gst.cgst }}</td>
+            <td>{{ gst.sgst }}</td>
+            <td>{{ gst.total_gst }}</td>
+            <td>
+              {% if gst.invoice_number %}
+              <a href="{% url 'invoice_detail' gst.invoice_number %}" class="btn btn-primary btn-sm">
+                <i class="bi bi-file-text"> Invoice</i>
+              </a>
+              {% else %} N/A {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colspan="8" class="text-end">Total:</th>
+            <th id="totalProfit"></th>
+            <th id="totalCgst"></th>
+            <th id="totalSgst"></th>
+            <th id="totalGst"></th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  let gstTable;
+
+  function selectFilteredRows() {
+    const container = document.getElementById('checkboxContainer');
+    container.innerHTML = '';
+    gstTable.rows({ search: 'applied' }).every(function () {
+      const rowId = this.node().dataset.id;
+      if (rowId) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'selected_items';
+        input.value = rowId;
+        container.appendChild(input);
+      }
+    });
+  }
+
+  function exportToExcel() {
+    const table = document.getElementById('gstTable');
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.table_to_sheet(table);
+    XLSX.utils.book_append_sheet(wb, ws, 'GST Records');
+    XLSX.writeFile(wb, 'GST_Records.xlsx');
+  }
+
+  function downloadPDF() {
+    const element = document.getElementById('invoiceContent');
+    const opt = {
+      margin: [20, 10, 20, 20],
+      filename: 'GST_Invoice.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2 },
+      jsPDF: { unit: 'pt', format: 'a4', orientation: 'landscape' }
+    };
+    html2pdf().set(opt).from(element).save();
+  }
+
+  $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+    if (settings.nTable.id !== 'gstTable') return true;
+
+    const range = window.currentFilterRange;
+    const dateText = data[1];
+    const rowDate = new Date(dateText);
+    rowDate.setHours(0, 0, 0, 0);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (range === 'daily') {
+      return rowDate.getTime() === today.getTime();
+    } else if (range === 'weekly') {
+      const start = new Date(today);
+      start.setDate(today.getDate() - today.getDay());
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      return rowDate >= start && rowDate <= end;
+    } else if (range === 'monthly') {
+      return rowDate.getMonth() === today.getMonth() && rowDate.getFullYear() === today.getFullYear();
+    } else if (range === 'custom') {
+      if (!window.customFromDate || !window.customToDate) return true;
+      return rowDate >= window.customFromDate && rowDate <= window.customToDate;
+    }
+
+    return true;
+  });
+
+  $(document).ready(function () {
+    gstTable = $('#gstTable').DataTable({
+      paging: false,
+      searching: true,
+      info: false,
+      ordering: false,
+      footerCallback: function (row, data, start, end, display) {
+        const api = this.api();
+        const parseFloatVal = i => typeof i === 'string' ? parseFloat(i.replace(/[^0-9.\-]+/g, '')) || 0 : i;
+
+        const totalProfit = api.column(8, { filter: 'applied' }).data().reduce((a, b) => a + parseFloatVal(b), 0);
+        const totalCgst = api.column(9, { filter: 'applied' }).data().reduce((a, b) => a + parseFloatVal(b), 0);
+        const totalSgst = api.column(10, { filter: 'applied' }).data().reduce((a, b) => a + parseFloatVal(b), 0);
+        const totalGst = api.column(11, { filter: 'applied' }).data().reduce((a, b) => a + parseFloatVal(b), 0);
+
+        $('#totalProfit').html(totalProfit.toFixed(2));
+        $('#totalCgst').html(totalCgst.toFixed(2));
+        $('#totalSgst').html(totalSgst.toFixed(2));
+        $('#totalGst').html(totalGst.toFixed(2));
+      }
+    });
+
+    filterTable('all');
+  });
+
+  function filterTable(range) {
+    window.currentFilterRange = range;
+    const fromDateInput = document.getElementById('fromDate');
+    const toDateInput = document.getElementById('toDate');
+    const applyBtn = document.getElementById('applyCustomRange');
+
+    if (range === 'custom') {
+      fromDateInput.disabled = false;
+      toDateInput.disabled = false;
+      applyBtn.disabled = false;
+    } else {
+      fromDateInput.disabled = true;
+      toDateInput.disabled = true;
+      applyBtn.disabled = true;
+
+      window.customFromDate = null;
+      window.customToDate = null;
+      gstTable.draw();
+    }
+  }
+
+  function applyCustomRange() {
+    const fromVal = document.getElementById('fromDate').value;
+    const toVal = document.getElementById('toDate').value;
+
+    if (!fromVal || !toVal) {
+      Swal.fire('Error', 'Please select both From and To dates.', 'error');
+      return;
+    }
+
+    const from = new Date(fromVal);
+    const to = new Date(toVal);
+
+    if (to < from) {
+      Swal.fire('Error', 'To date cannot be earlier than From date.', 'error');
+      return;
+    }
+
+    window.customFromDate = from;
+    window.customToDate = to;
+    gstTable.draw();
+  }
+</script>
+</body>
+</html>

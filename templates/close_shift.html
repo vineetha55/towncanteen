@@ -1,0 +1,322 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cash Closing | Shift {{ shift_number }}</title>
+
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    {% if messages %}
+    <div class="mt-2">
+        {% for message in messages %}
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+    <style>
+        body { background: #f1f4f9; font-family: "Segoe UI", sans-serif; }
+
+        .page-title {
+            font-weight: 600; font-size: 1.1rem;
+            margin-bottom: 25px; color: #14532d;
+        }
+
+        .section-card {
+            background: white; padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+        }
+
+        .section-header {
+            background: #198754; padding: 10px 15px;
+            border-radius: 7px; color: white;
+            font-weight: 600; margin-bottom: 18px;
+        }
+
+        .summary-field input { background: #e9ecef; font-weight: bold; }
+        .denom-table input { height: 42px; font-weight: 500; }
+
+        .total-cash-box { font-size: 1.4rem; color: #1a7431; font-weight: 700; }
+        .btn-save { padding: 12px 28px; font-size: 1.05rem; border-radius: 10px; }
+    </style>
+</head>
+
+<body>
+
+<div class="">
+
+    <h4 class="page-title"></h4>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <!-- DATE FIELD -->
+ 
+        <div class="row g-4">
+
+            <!-- LEFT SECTION -->
+            <div class="col-lg-6">
+                <div class="section-card">
+                    <div  style="background-color: #e42f4a;" class="section-header d-flex align-items-center justify-content-between gap-3">
+
+                        <h6 class="mb-0 fw-bold" style="background-color: #e42f4a;">Cash Closing – Shift {{ shift_number }}</h6>
+                    
+                        <div class="d-flex align-items-center gap-2">
+                            <label class="form-label fw-bold mb-0">Select Date</label>
+                            <input type="date" name="selected_date" id="selected_date"
+                            class="form-control form-control-sm"
+                            style="width: 160px;">
+                     <script>
+                         document.getElementById('selected_date').value =
+                             new Date().toISOString().split('T')[0];
+                     </script>
+                     
+                        </div>
+                    
+                    </div>
+        
+                    <div class="row g-3">
+
+                        <div class="col-6">
+                            <label class="form-label">Opening Balance</label>
+                            <input type="number" class="form-control"
+                                   id="opening_balance"
+                                   value="{{ opening_balance }}" readonly>
+                        </div>
+
+                        <!-- <div class="col-6">
+                            <label class="form-label">Cash Collection</label>
+                            <input type="number" class="form-control"
+                                   id="collection1" value="{{ cash_order_total }}">
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">UPI Collection</label>
+                            <input type="number" class="form-control"
+                                   id="collection2" value="{{ upi_total }}">
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Card Payments</label>
+                            <input type="number" class="form-control"
+                                   id="payments" value="{{ card_total }}">
+                        </div> -->
+
+                        <div class="col-6">
+                            <label class="form-label">Cash In</label>
+                            <input type="number" class="form-control"
+                                   id="receipts" value="{{ cashin_total }}" readonly>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Cash Out</label>
+                            <input type="number" class="form-control"
+                                   id="office_amount" value="{{ cashout_total }}" readonly>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Cash in Hand</label>
+                            <input type="number" class="form-control"
+                                   id="total" readonly>
+                        </div>
+
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div class="row g-3">
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Short</label>
+                            <input type="number" id="short"  style="color: #e42f4a;" name="short" class="form-control" readonly>
+                        </div>
+                  
+
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Balance</label>
+                            <input type="number" id="balance" name="balance" class="form-control" readonly>
+                        </div>
+
+
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Excess</label>
+                            <input type="number" id="excess" name="excess" class="form-control" readonly>
+                        </div>
+
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Closing Balance</label>
+                            <input type="number" id="closing_balance"
+                                   name="closing_balance"
+                                   class="form-control" value="{{ closing_balance }}">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Note</label>
+                            <input type="text" id="note" name="note" class="form-control">
+                        </div>
+                        <div class="text-end mt-2">
+                            <span class="fw-bold">Total Cash Counted: </span>
+                            <span id="denom_total_display" class="total-cash-box">0.00</span>
+    
+                            <input type="hidden" id="denomination_total" name="denomination_total" value="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT SECTION -->
+            <div class="col-lg-6">
+
+                <div class="section-card">
+
+                    
+    <!-- Add Bootstrap Icons CDN once in your template head -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+<div class="text-end" >
+    <button type="submit" style="background-color: #e42f4a;border-color: #e42f4a;" class="btn btn-success btn-sm">
+        <i class="bi bi-check-circle me-1"></i> Close Shift
+    </button>
+</div>
+
+                    
+                    </div>
+                    
+                    <table class="table table-bordered denom-table">
+                        <thead class="table-success text-center">
+                            <tr>
+                                <th style="background-color:#f6b7c0;">Denomination</th>
+                                <th style="background-color:#f6b7c0;">Count</th>
+                                <th style="background-color:#f6b7c0;">Amount</th>
+                            </tr>
+                        </thead>
+                    
+                        <tbody>
+                            {% for val in denominations %}
+                            <tr class="denom-row">
+                                <td class="text-end fw-bold fs-6">₹{{ val }} X</td>
+                        
+                                <td>
+                                    <input type="number"
+                                           name="denomination_{{ val }}"
+                                           class="form-control text-center denom-count denom-input"
+                                           min="0"
+                                           value="">
+                                </td>
+                        
+                                <td>
+                                    <input type="number"
+                                           class="form-control text-end denom-amount"
+                                           value="0.00"
+                                           readonly>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        
+                     <!-- Toast Container (top right) -->
+<div class="position-fixed top-0 end-0 p-3" style="z-index: 9999">
+    <div id="denomToast" class="toast bg-danger text-white" role="alert">
+        <div class="toast-body">
+            Please enter at least ONE denomination count.
+        </div>
+    </div>
+</div>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const form = document.querySelector("form");
+        const toastEl = document.getElementById("denomToast");
+        const toast = new bootstrap.Toast(toastEl);
+    
+        form.addEventListener("submit", function (e) {
+            const inputs = document.querySelectorAll(".denom-input");
+            let hasValue = false;
+    
+            inputs.forEach(inp => {
+                if (inp.value && parseInt(inp.value) > 0) {
+                    hasValue = true;
+                }
+            });
+    
+            if (!hasValue) {
+                e.preventDefault();
+                toast.show();  // show bootstrap toast
+            }
+        });
+    });
+    </script>
+    
+                        
+                    </table>
+                    
+               
+                </div>
+
+       
+            </div>
+
+        </div>
+    </form>
+</div>
+
+<script>
+function updateTotal() {
+
+    const opening = parseFloat($('#opening_balance').val()) || 0;
+    const c1 = parseFloat($('#collection1').val()) || 0;
+    const c2 = parseFloat($('#collection2').val()) || 0;
+    const card = parseFloat($('#payments').val()) || 0;
+    const receipts = parseFloat($('#receipts').val()) || 0;
+    const office = parseFloat($('#office_amount').val()) || 0;
+
+    const total = opening + c1 + c2 + card + receipts - office;
+    $('#total').val(total.toFixed(2));
+
+    let closing = parseFloat($('#closing_balance').val());
+    if (!closing || closing === 0) {
+        $('#closing_balance').val(total.toFixed(2));
+        closing = total;
+    }
+
+    let denom_total = 0;
+    $('.denom-row').each(function () {
+        const row = $(this);
+        const val = parseInt(row.find('.denom-count').attr('name').split('_')[1]);
+        const count = parseFloat(row.find('.denom-count').val()) || 0;
+
+        const amount = val * count;
+        row.find('.denom-amount').val(amount.toFixed(2));
+
+        denom_total += amount;
+    });
+
+    $('#denom_total_display').text(denom_total.toFixed(2));
+    $('#denomination_total').val(denom_total.toFixed(2));
+
+    const balance = denom_total - closing;
+    $('#balance').val(balance.toFixed(2));
+
+    $('#to_office').val(office.toFixed(2));
+    $('#excess').val(balance > 0 ? balance.toFixed(2) : 0);
+    $('#short').val(balance < 0 ? Math.abs(balance).toFixed(2) : 0);
+}
+
+$('#opening_balance, #collection1, #collection2, #payments, #receipts, #office_amount, #closing_balance')
+    .on('input', updateTotal);
+
+$(document).on('input', '.denom-count', updateTotal);
+
+$(document).ready(updateTotal);
+</script>
+
+</body>
+</html>

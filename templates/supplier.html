@@ -1,0 +1,225 @@
+{% load static %}
+{% include 'admin_navbar.html' %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Supplier Management</title>
+    
+    <!-- Bootstrap CSS -->
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    
+    <!-- jQuery UI CSS for Datepicker -->
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
+    
+    <!-- DataTables CSS -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+
+    <style>
+        /* Custom Styles */
+        .search-container { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 15px; }
+        .search-container label { margin-right: 5px; }
+        .table th, .table td { vertical-align: middle !important; }
+        .card .card-body { padding: 15px; }
+        .card-title { font-size: 1.1rem; font-weight: 600; }
+        .card p { margin-bottom: 5px; }
+        @media (max-width: 767.98px) {
+            .search-container { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="mt-4">
+    <h3 class="mb-3">Supplier Management</h3>
+
+    <!-- Messages -->
+    {% if messages %}
+    <div id="alert-container">
+        {% for message in messages %}
+        <div class="alert {% if 'success' in message.tags %}alert-success{% else %}alert-danger{% endif %}" role="alert">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    <script>
+        setTimeout(() => { const alertContainer = document.getElementById('alert-container'); if (alertContainer) alertContainer.style.display = 'none'; }, 3000);
+    </script>
+    {% endif %}
+
+    <!-- Filters & Actions -->
+    <div class="search-container">
+        <label for="fromDate">From Date:</label>
+        <input type="text" id="fromDate" class="form-control form-control-sm datepicker" placeholder="Pick From Date" style="width: auto;">
+        
+        <label for="toDate">To Date:</label>
+        <input type="text" id="toDate" class="form-control form-control-sm datepicker" placeholder="Pick To Date" style="width: auto;">
+        
+        <button class="btn btn-primary btn-sm" onclick="filterTable()">Search</button>
+        <button class="btn btn-secondary btn-sm" onclick="showAllRows()">Show All</button>
+        
+        <a class="btn btn-success btn-sm ms-auto" href="{% url 'register_supplier' %}">Add Supplier</a>
+        <button class="btn btn-success btn-sm" onclick="printTable()">Print</button>
+        <button class="btn btn-success btn-sm" onclick="exportFilteredDataToExcel()">Export to Excel</button>
+    </div>
+
+    <!-- Desktop Table -->
+    <div class="table-responsive d-none d-md-block" id="printSection">
+        <table class="table table-striped table-bordered datatable" id="dataTable">
+            <thead class="table-dark">
+                <tr>
+                    <th>Sl No</th>
+                    <th>Name</th>
+                    <th>Mobile Number</th>
+                    <th>Email</th>
+                    <th>Login Id</th>
+                    <th>Password</th>
+                    <th>Registration Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in suppliers %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ user.First_name }}</td>
+                    <td>{{ user.Mobile_Number }}</td>
+                    <td>{{ user.Email }}</td>
+                    <td>
+                        {% if user.user %}
+                            {{ user.user.username }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    
+                    <td>{{ user.Password }}</td>
+                    <td>{{ user.Registration_date }}</td>
+                    <td>
+                        <button class="btn btn-danger btn-sm" onclick="confirmDelete({{ user.id }})">Delete</button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center">No suppliers found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="d-md-none">
+        {% for user in suppliers %}
+        <div class="card mb-3 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">{{ user.First_name }}</h5>
+                <p><strong>Mobile:</strong> {{ user.Mobile_Number }}</p>
+                <p><strong>Email:</strong> {{ user.Email }}</p>
+                <td>
+                    {% if user.user %}
+                        {{ user.user.username }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+                
+                <p><strong>Password:</strong> {{ user.Password }}</p>
+                <p><strong>Registered:</strong> {{ user.Registration_date }}</p>
+                <button class="btn btn-danger btn-sm w-100" onclick="confirmDelete({{ user.id }})">Delete</button>
+            </div>
+        </div>
+        {% empty %}
+        <p class="text-center">No suppliers found.</p>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- JS Libraries -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
+<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+<script>
+$(document).ready(function () {
+    $('#dataTable').DataTable({
+        paging: true,
+        searching: true,
+        info: true,
+        ordering: true,
+        pageLength: 10,
+        lengthChange: true,
+        columnDefs: [{ orderable: false, targets: [7] }]
+    });
+
+    $(".datepicker").datepicker({ dateFormat: 'M. dd, yy' });
+});
+
+// Filter table by registration date
+function filterTable() {
+    var fromDate = new Date($("#fromDate").val());
+    var toDate = new Date($("#toDate").val());
+
+    $("#dataTable tbody tr").each(function () {
+        var dateStr = $(this).find("td:eq(6)").text();
+        var regDate = new Date(dateStr);
+        if (regDate >= fromDate && regDate <= toDate) $(this).show();
+        else $(this).hide();
+    });
+}
+
+function showAllRows() { $("#dataTable tbody tr").show(); }
+
+// Print table
+function printTable() {
+    var cloneTable = $("#dataTable").clone();
+    cloneTable.find('tr').each(function () { $(this).find('th, td').eq(7).remove(); });
+    var win = window.open("", "", "height=700,width=900");
+    win.document.write(`<html><head><title>Print Table</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <style>table, th, td { border: 1px solid #ddd; border-collapse: collapse; padding: 8px; } th { background-color: #f2f2f2; } body { margin: 20px; }</style>
+    </head><body><h4>Supplier Details</h4>${cloneTable.prop('outerHTML')}</body></html>`);
+    win.document.close();
+    win.print();
+}
+
+// Delete confirmation
+function confirmDelete(userId) {
+    Swal.fire({
+        title: 'Are you sure?',
+        text: "This action cannot be undone!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, delete it!',
+        cancelButtonText: 'No, cancel!',
+        reverseButtons: true
+    }).then((result) => {
+        if (result.isConfirmed) {
+            window.location.href = "{% url 'del_supplier' 0 %}".replace('0', userId);
+        }
+    });
+}
+
+// Export visible rows to Excel
+function exportFilteredDataToExcel() {
+    var data = [];
+    $("#dataTable tbody tr:visible").each(function () {
+        var row = [];
+        $(this).find("td").each(function () { row.push($(this).text().trim()); });
+        data.push(row);
+    });
+
+    var wb = XLSX.utils.book_new();
+    var ws = XLSX.utils.aoa_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb, ws, "FilteredDataSheet");
+    XLSX.writeFile(wb, "Filtered_supplier.xlsx");
+}
+</script>
+
+</body>
+</html>

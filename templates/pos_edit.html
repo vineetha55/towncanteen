@@ -1,0 +1,373 @@
+{% load static %}
+{% include 'admin_navbar.html' %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Edit Order – POS</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    margin: 0;
+    padding: 20px;
+}
+h2 { margin-bottom: 20px; color: #007bff; }
+h3 { margin-bottom: 10px; font-size: 18px; }
+
+.container {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.left, .right {
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    box-sizing: border-box;
+}
+
+.left { flex: 2; min-width: 350px; }
+.right { flex: 1; min-width: 250px; max-height: 600px; overflow-y: auto; display: flex; flex-direction: column; }
+
+.flex {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.flex > div { flex: 1; min-width: 150px; }
+
+label { display: block; margin-bottom: 5px; font-weight: 500; }
+
+input, select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    box-sizing: border-box;
+    margin-bottom: 10px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    padding: 12px 8px;
+    border-bottom: 1px solid #e0e0e0;
+    text-align: left;
+    font-size: 14px;
+}
+
+th { background: #f7f7f7; font-weight: 600; }
+.right-text { text-align: right; }
+
+button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.2s;
+}
+button:hover { opacity: 0.9; }
+
+.btn-primary { background: #007bff; color: #fff; }
+.btn-success { background: #28a745; color: #fff; }
+.btn-danger { background: #dc3545; color: #fff; }
+
+.cart-input { width: 60px; text-align: center; padding: 6px; border-radius: 5px; border: 1px solid #ccc; }
+.small-btn { padding: 5px 10px; font-size: 13px; }
+
+#amounts table th, #amounts table td { border: none; padding: 6px 0; }
+#amounts table tr:last-child th, #amounts table tr:last-child td { font-size: 16px; font-weight: 600; }
+
+.payment-buttons button { margin-right: 8px; margin-bottom: 8px; }
+
+.amounts-row { display: flex; gap: 10px; margin-bottom: 10px; }
+.amounts-row > div { flex: 1; min-width: 80px; }
+
+.amounts-gst {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.amounts-gst h3 { margin: 0; font-size: 18px; }
+.gst-label { display: flex; align-items: center; font-size: 16px; cursor: pointer; }
+.gst-label input { margin-right: 5px; }
+
+@media(max-width:900px){
+    .container { flex-direction: column; }
+    .left, .right { width: 100%; max-height: none; overflow: visible; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- LEFT COLUMN -->
+    <div class="left">
+        <h2>Edit Order #{{ order.id }}</h2>
+
+        {% if order_data.customer %}
+        <div id="customer_section">
+            <h3>Customer Info</h3>
+            <div class="flex">
+                <div>
+                    <label for="customer_name">Name</label>
+                    <input id="customer_name" type="text" value="{{ order_data.customer.name|default:'' }}">
+                </div>
+                <div>
+                    <label for="customer_contact">Contact</label>
+                    <input id="customer_contact" type="text" value="{{ order_data.customer.contact|default:'' }}">
+                </div>
+                <div>
+                    <label for="customer_email">Email</label>
+                    <input id="customer_email" type="email" value="{{ order_data.customer.email|default:'' }}">
+                </div>
+            </div>
+            <div>
+                <label for="customer_address">Address</label>
+                <input id="customer_address" type="text" value="{{ order_data.customer.address|default:'' }}">
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ADD PRODUCTS -->
+        <div style="margin-top:20px;">
+            <h3>Add Products</h3>
+            <div class="flex">
+                <div>
+                    <label for="product_select">Product</label>
+                    <select id="product_select">
+                        <option value="">-- Select Product --</option>
+                        {% for p in products %}
+                        <option value="{{ p.id }}" data-price="{{ p.price }}">{{ p.name }} - ₹{{ p.price }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="product_qty">Quantity</label>
+                    <input type="number" id="product_qty" value="1" min="1">
+                </div>
+                <div style="align-self:flex-end;">
+                    <button class="btn-primary" onclick="addProduct()">Add</button>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:20px;">
+            <h3>Cart</h3>
+            <table id="cart_table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th width="70">Qty</th>
+                        <th width="100">Price</th>
+                        <th width="100">Subtotal</th>
+                        <th width="50">Remove</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right">
+        <div id="amounts">
+            <div class="amounts-gst">
+                <h3>Amounts & GST</h3>
+                <label class="gst-label">
+                    <input type="checkbox" id="gst_enabled"> GST
+                </label>
+            </div>
+
+            <div class="amounts-row">
+                <div>
+                    <label>Discount</label>
+                    <input id="discount" type="number" step="0.01" value="0">
+                </div>
+                <div>
+                    <label>S C</label>
+                    <input id="service_charge" type="number" step="0.01" value="0">
+                </div>
+                <div>
+                    <label>Round Off</label>
+                    <input id="round_off" type="number" step="0.01" value="0">
+                </div>
+            </div>
+
+            <table>
+                <tr><th>Subtotal:</th><td class="right-text" id="subtotal">0</td></tr>
+                <tr><th>GST:</th><td class="right-text" id="gst_total">0</td></tr>
+                <tr><th>Pending:</th><td class="right-text" id="pending_amount">0</td></tr>
+                <tr><th>Total:</th><td style="font-size: 25px;" class="right-text" id="grand_total"><b>0</b></td></tr>
+            </table>
+        </div>
+
+        <div style="margin-top:20px; flex:1 1 auto;">
+            <h3>Payments</h3>
+            <table id="payment_table">
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Amount</th>
+                        <th>Extra</th>
+                        <th>Remove</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <div class="payment-buttons">
+                <button class="btn-primary small-btn" onclick="addPayment('CASH')">Cash</button>
+                <button class="btn-primary small-btn" onclick="addPayment('CARD')">Card</button>
+                <button class="btn-primary small-btn" onclick="addPayment('UPI')">UPI</button>
+                <button class="btn-primary small-btn" onclick="addPayment('CREDIT')">Credit</button>
+            </div>
+        </div>
+
+        <button class="btn-success" id="saveBtn" style="margin-top:10px; width:100%;">Save & Update</button>
+    </div>
+
+</div>
+
+<script>
+const orderData = {{ order_data|safe }};
+
+// Initialize customer inputs
+['name','contact','email','address'].forEach(f=>{
+    const el=document.getElementById('customer_'+f);
+    if(el) el.value=orderData.customer[f]||'';
+});
+
+// CART
+const cartBody = document.querySelector("#cart_table tbody");
+function renderCart(){
+    cartBody.innerHTML = '';
+    orderData.cart.forEach((item,i)=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${item.name}</td>
+            <td><input class="cart-input" type="number" value="${item.qty}" onchange="updateQty(${i}, this.value)"></td>
+            <td><input class="cart-input" type="number" step="0.01" value="${item.price}" onchange="updatePrice(${i}, this.value)"></td>
+            <td class="right-text">${(item.qty*item.price).toFixed(2)}</td>
+            <td><button class="btn-danger small-btn" onclick="removeItem(${i})">X</button></td>
+        `;
+        cartBody.appendChild(tr);
+    });
+    recalc();
+}
+function updateQty(i,val){ orderData.cart[i].qty=parseInt(val)||0; renderCart(); }
+function updatePrice(i,val){ orderData.cart[i].price=parseFloat(val)||0; renderCart(); }
+function removeItem(i){ orderData.cart.splice(i,1); renderCart(); }
+
+// ADD PRODUCT
+function addProduct(){
+    const select = document.getElementById('product_select');
+    const qty = parseInt(document.getElementById('product_qty').value) || 1;
+    if(!select.value) return alert("Select a product");
+
+    const productId = select.value;
+    const productName = select.options[select.selectedIndex].text.split(" - ₹")[0];
+    const price = parseFloat(select.options[select.selectedIndex].dataset.price);
+
+    const existing = orderData.cart.find(i => i.id == productId);
+    if(existing){
+        existing.qty += qty;
+    } else {
+        orderData.cart.push({id: productId, name: productName, price: price, qty: qty});
+    }
+    renderCart();
+}
+
+// PAYMENTS
+const payBody=document.querySelector("#payment_table tbody");
+function renderPayments(){
+    payBody.innerHTML='';
+    orderData.payments.forEach((p,i)=>{
+        const tr=document.createElement("tr");
+        tr.innerHTML=`
+            <td>${p.method}</td>
+            <td><input type="number" value="${p.amount}" onchange="p.amount=parseFloat(this.value)||0; recalc();"></td>
+            <td>${p.card_type||p.upi_app||p.credit_name||''}</td>
+            <td><button class="btn-danger small-btn" onclick="removePayment(${i})">X</button></td>
+        `;
+        payBody.appendChild(tr);
+    });
+}
+function addPayment(method){ orderData.payments.push({method,amount:0}); renderPayments(); }
+function removePayment(i){ orderData.payments.splice(i,1); renderPayments(); recalc(); }
+
+// CALCULATIONS
+function recalc(){
+    let subtotal = orderData.cart.reduce((a,i)=>a+i.qty*i.price,0);
+    let discount = parseFloat(document.getElementById("discount").value)||0;
+    let service = parseFloat(document.getElementById("service_charge").value)||0;
+    let round = parseFloat(document.getElementById("round_off").value)||0;
+    let gst = document.getElementById("gst_enabled").checked ? subtotal*(orderData.gst_percentage/100) : 0;
+    let total = subtotal - discount + service + gst + round;
+
+    document.getElementById("subtotal").innerText = subtotal.toFixed(2);
+    document.getElementById("gst_total").innerText = gst.toFixed(2);
+    document.getElementById("grand_total").innerText = total.toFixed(2);
+
+    let paid = orderData.payments.reduce((a,p)=>a+(parseFloat(p.amount)||0),0);
+    document.getElementById("pending_amount").innerText = (total - paid).toFixed(2);
+}
+
+// Attach recalc to inputs
+['discount','service_charge','round_off','gst_enabled'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.addEventListener('input', recalc);
+    el.addEventListener('change', recalc);
+});
+
+document.getElementById("gst_enabled").checked = orderData.gst_enabled;
+
+// SAVE
+document.getElementById("saveBtn").addEventListener('click',()=>{
+    const payload={
+        customer:{
+            name: document.getElementById("customer_name")?.value || '',
+            contact: document.getElementById("customer_contact")?.value || '',
+            email: document.getElementById("customer_email")?.value || '',
+            address: document.getElementById("customer_address")?.value || ''
+        },
+        cart: orderData.cart,
+        payments: orderData.payments,
+        discount: parseFloat(document.getElementById("discount").value)||0,
+        service_charge: parseFloat(document.getElementById("service_charge").value)||0,
+        round_off: parseFloat(document.getElementById("round_off").value)||0,
+        gst_enabled: document.getElementById("gst_enabled").checked
+    };
+
+    fetch("",{
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json",
+            "X-CSRFToken":"{{ csrf_token }}"
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(r=>r.json())
+    .then(d=>{ if(d.success) window.location.href=d.redirect_url; else alert(d.error); });
+});
+
+renderCart();
+renderPayments();
+recalc();
+</script>
+</body>
+</html>

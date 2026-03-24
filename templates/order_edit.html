@@ -1,0 +1,6 @@
+<h2>Edit Order #{{ order.id }}</h2>
+<form method="post">{% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save</button>
+</form>
+<a href="{% url 'employee_order_list' %}">Cancel</a>

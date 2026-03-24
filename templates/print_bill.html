@@ -1,0 +1,165 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Town Canteen | Bill</title>
+
+  <style>
+    @page { size: 72.8mm auto; margin: 0; }
+    body { 
+      font-family: monospace; 
+      font-size: 12px; 
+      width: 72.8mm; 
+      margin: 0 auto; 
+      background: #fff; 
+      color: #000; 
+    }
+    .bill-container { padding: 8px; }
+    .center { text-align: center; }
+    h3 { margin: 0; font-size: 15px; font-weight: bold; }
+    p { margin: 2px 0; }
+    hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 5px; }
+    td { padding: 2px 0; vertical-align: top; }
+    td:last-child { text-align: right; }
+    .total-row td, .grand-total td { border-top: 1px dashed #000; padding-top: 4px; font-weight: bold; }
+    .gst-row td, .extra-row td, .payment-row td { padding-top: 2px; }
+    .grand-total td { font-size: 13px; }
+    .qr-code { text-align: center; margin-top: 5px; }
+    .qr-code img { width: 80px; height: 80px; }
+  </style>
+</head>
+<body>
+  <div class="bill-container" id="billContent">
+
+    <!-- Header -->
+    <div class="center">
+      <h3>Town Canteen</h3>
+      <p>{{ bok.address }}</p>
+      <p>MOB : {{ bok.Mobile_Number }}</p>
+      <p>GSTIN : {{ bok.gstin }}</p>
+    </div>
+
+    <hr>
+
+    <!-- Order Info -->
+    <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px;">
+      <div>Bill No: {{ order.id }}</div>
+      <div><strong>Token No: {{ order.token_no }}</strong></div>
+    </div>
+
+    <p style="display: flex; justify-content: space-between; align-items: center;">
+      <span>
+        Date: {{ order.created_at|date:"d M Y" }}<br>
+        Time: {{ order.created_at|date:"h:i A" }}
+      </span>
+      <!-- <span>
+        Payment: {{ order.payment_method }}
+      </span> -->
+    </p>
+    
+    <hr>
+    <!-- Order Items --><strong>Items</strong> <br>
+    <table>
+      {% for item in order.items.all %}
+      <tr>
+        <td>{{ item.product.name }} × {{ item.quantity }}</td>
+        <td>₹{{ item.subtotal|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+      {% if gst_enabled %}
+      <tr class="gst-row">
+        {% if cgst_amount|floatformat:2 != "0.00" %}
+        <tr class="gst-row">
+          <td>CGST ({{ cgst_percent|floatformat:2 }}%)</td>
+          <td>₹{{ cgst_amount|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        
+        {% if sgst_amount|floatformat:2 != "0.00" %}
+        <tr class="gst-row">
+          <td>SGST ({{ sgst_percent|floatformat:2 }}%)</td>
+          <td>₹{{ sgst_amount|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        
+        {% if order.discount|floatformat:2 != "0.00" %}
+        <tr class="extra-row">
+          <td>Discount</td>
+          <td>- ₹{{ order.discount|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        
+        {% if order.service_charge|floatformat:2 != "0.00" %}
+        <tr class="extra-row">
+          <td>Service Charge</td>
+          <td>₹{{ order.service_charge|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        
+        {% if order.round_off|floatformat:2 != "0.00" %}
+        <tr class="extra-row">
+          <td>Round Off</td>
+          <td>₹{{ order.round_off|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        
+        <!-- Payments Breakdown -->
+        {% for method, amt in payments.items %}
+          {% if amt|floatformat:2 != "0.00" %}
+          <tr class="payment-row">
+            <td>{{ method|title }}</td>
+            <td>₹{{ amt|floatformat:2 }}</td>
+          </tr>
+          {% endif %}
+        {% endfor %}
+        
+        {% if pending_amount|floatformat:2 != "0.00" %}
+        <tr class="payment-row">
+          <td>Balance</td>
+          <td>₹{{ pending_amount|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        
+        {% endif %}
+      <tr class="total-row">
+        <td>Subtotal</td>
+        <td>₹{{ subtotal|floatformat:2 }}</td>
+      </tr>
+
+  
+
+      <tr class="grand-total">
+        <td>Grand Total</td>
+        <td>₹{{ grand_total|floatformat:2 }}</td>
+      </tr>
+    </table>
+
+
+    <hr>
+
+    <div class="qr-code center">
+      <img src="{% static 'payment_qr.png' %}" alt="QR Code">
+      <p>Scan to Pay</p>
+    </div>
+
+    <hr>
+
+    <div class="center">
+      <p>Thank You, Visit Again!</p>
+    </div>
+  </div>
+
+  <!-- Auto Print & Redirect -->
+  <script>
+    window.onload = function() {
+        window.print();
+    };
+
+    window.onafterprint = function() {
+        window.location.href = "{% url 'pos_view' %}?reload=1";
+    };
+  </script>
+</body>
+</html>

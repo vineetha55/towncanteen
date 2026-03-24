@@ -1,0 +1,162 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Edit Order #{{ order.id }}</title>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: Arial; background:#f4f6f8; padding:15px; }
+        .section { background:#fff; padding:15px; margin-bottom:15px; border-radius:6px; }
+        table { width:100%; border-collapse:collapse; }
+        th,td { border:1px solid #ddd; padding:8px; }
+        input { width:100%; padding:6px; }
+        button { padding:8px 14px; border:none; border-radius:4px; cursor:pointer; }
+        .success { background:#28a745; color:#fff; }
+        .danger { background:#dc3545; color:#fff; }
+        .right { text-align:right; }
+        .flex { display:flex; gap:10px; }
+        .flex > div { flex:1; }
+    </style>
+</head>
+
+<body>
+
+<h2>Edit Order #{{ order.id }}</h2>
+
+<div class="section">
+    <h3>Customer</h3>
+    <div class="flex">
+        <div><input id="cname" placeholder="Name"></div>
+        <div><input id="ccontact" placeholder="Contact"></div>
+    </div>
+    <input id="caddress" placeholder="Address">
+</div>
+
+<div class="section">
+    <h3>Cart</h3>
+    <table>
+        <thead>
+            <tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th><th>X</th></tr>
+        </thead>
+        <tbody id="cart"></tbody>
+    </table>
+</div>
+
+<div class="section">
+    <h3>Amounts</h3>
+    <div class="flex">
+        <div><input id="discount" placeholder="Discount"></div>
+        <div><input id="service" placeholder="Service"></div>
+        <div><input id="round" placeholder="Round Off"></div>
+    </div>
+    <label><input type="checkbox" id="gst"> GST</label>
+
+    <table>
+        <tr><th>Subtotal</th><td id="subtotal" class="right">0</td></tr>
+        <tr><th>GST</th><td id="gstAmt" class="right">0</td></tr>
+        <tr><th>Grand</th><td id="grand" class="right">0</td></tr>
+        <tr><th>Pending</th><td id="pending" class="right">0</td></tr>
+    </table>
+</div>
+
+<div class="section">
+    <h3>Payments</h3>
+    <table>
+        <thead><tr><th>Method</th><th>Amount</th><th>X</th></tr></thead>
+        <tbody id="payments"></tbody>
+    </table>
+
+    <button onclick="addPay('CASH')">Cash</button>
+    <button onclick="addPay('CARD')">Card</button>
+    <button onclick="addPay('UPI')">UPI</button>
+</div>
+
+<button class="success" onclick="save()">Save Order</button>
+
+<script>
+const data = {{ order_data|safe }};
+
+cname.value = data.customer.name;
+ccontact.value = data.customer.contact;
+caddress.value = data.customer.address;
+
+discount.value = data.discount;
+service.value = data.service_charge;
+round.value = data.round_off;
+gst.checked = data.gst_enabled;
+
+function renderCart(){
+    cart.innerHTML="";
+    data.cart.forEach((i,idx)=>{
+        cart.innerHTML+=`
+        <tr>
+            <td>${i.name}</td>
+            <td><input value="${i.qty}" onchange="i.qty=this.value;calc()"></td>
+            <td><input value="${i.price}" onchange="i.price=this.value;calc()"></td>
+            <td class="right">${(i.qty*i.price).toFixed(2)}</td>
+            <td><button class="danger" onclick="data.cart.splice(${idx},1);renderCart()">X</button></td>
+        </tr>`;
+    });
+    calc();
+}
+
+function addPay(m){
+    data.payments.push({method:m,amount:0});
+    renderPay();
+}
+
+function renderPay(){
+    payments.innerHTML="";
+    data.payments.forEach((p,i)=>{
+        payments.innerHTML+=`
+        <tr>
+            <td>${p.method}</td>
+            <td><input value="${p.amount}" onchange="p.amount=this.value;calc()"></td>
+            <td><button class="danger" onclick="data.payments.splice(${i},1);renderPay()">X</button></td>
+        </tr>`;
+    });
+}
+
+function calc(){
+    let sub=0, paid=0;
+    data.cart.forEach(i=>sub+=i.qty*i.price);
+    data.payments.forEach(p=>paid+=Number(p.amount||0));
+
+    let gstAmt = gst.checked ? sub*(data.gst_percentage/100) : 0;
+    let grand=sub+gstAmt;
+
+    subtotal.innerText=sub.toFixed(2);
+    gstAmtEl=gstAmt.toFixed(2);
+    gstAmtEl
+    gstAmt.innerText=gstAmt.toFixed(2);
+    grand.innerText=grand.toFixed(2);
+    pending.innerText=Math.max(grand-paid,0).toFixed(2);
+}
+
+function save(){
+    fetch("",{
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json",
+            "X-CSRFToken":"{{ csrf_token }}"
+        },
+        body:JSON.stringify({
+            customer:{name:cname.value,contact:ccontact.value,address:caddress.value},
+            cart:data.cart,
+            payments:data.payments,
+            discount:discount.value,
+            service_charge:service.value,
+            round_off:round.value,
+            gst_enabled:gst.checked
+        })
+    })
+    .then(r=>r.json())
+    .then(d=>d.success ? alert("Updated") : alert(d.error));
+}
+
+renderCart();
+renderPay();
+</script>
+
+</body>
+</html>

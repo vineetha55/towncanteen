@@ -1,0 +1,359 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}{% include 'alerts.html' %}{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>POS System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 16px rgba(0,0,0,.08);
+    }
+    .category-btn.active {
+      background: #3B82F6;
+      color: #fff;
+    }
+    .toast-container {
+      position: fixed;
+      top: 15px;
+      right: 15px;
+      z-index: 9999;
+    }
+    .toast-custom {
+      width: auto;
+      background: #333;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: all 0.3s ease;
+      font-size: 14px;
+    }
+    .toast-custom.show { opacity: 1; transform: translateY(0); }
+    .toast-success { background: #16a34a; }
+    .toast-error   { background: #dc2626; }
+    .toast-warning { background: #f59e0b; color: #000; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+<div class="flex h-screen">
+
+  <!-- PRODUCTS SECTION -->
+  <section class="flex-1 p-6 overflow-y-auto">
+
+    <!-- SEARCH BAR -->
+    <div class="flex items-center mb-4 gap-2">
+      <input id="search" class="border px-3 py-2 rounded w-full md:w-1/2" placeholder="Search products...">
+    </div>
+
+<!-- CATEGORY FILTER -->
+<div class="d-flex gap-2 mb-4 overflow-auto py-2">
+    <!-- All Category -->
+    <button class="btn btn-outline-primary active category-btn" data-category="all">
+      All
+    </button>
+  
+    <!-- Dynamic Categories -->
+    {% for cat_data in categories_with_products %}
+      <button class="btn btn-outline-primary category-btn" data-category="{{ cat_data.category.id }}">
+        {{ cat_data.category.name }}
+      </button>
+    {% endfor %}
+  </div>
+  
+  <!-- Optional Custom CSS -->
+  <style>
+    .category-btn {
+      border-radius: 50px;       /* Fully rounded pills */
+      white-space: nowrap;       /* Prevent text wrapping */
+      transition: all 0.2s ease;
+    }
+  
+    .category-btn:hover {
+      background-color: #0d6efd; /* Bootstrap primary */
+      color: #fff;
+      border-color: #0d6efd;
+    }
+  
+    .category-btn.active {
+      background-color: #0d6efd;
+      color: #fff;
+      border-color: #0d6efd;
+    }
+  
+    /* Smooth horizontal scrolling for small screens */
+    .overflow-auto {
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+    }
+  </style>
+
+    <!-- PRODUCTS GRID -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="productGrid">
+      {% for cat_data in categories_with_products %}
+        {% for p in cat_data.products %}
+        <div class="product-item" data-id="{{ p.id }}" data-name="{{ p.name|lower|escapejs }}" data-category="{{ cat_data.category.id }}">
+          <div class="product-card bg-white p-3 rounded shadow text-center cursor-pointer h-100"
+               data-id="{{ p.id }}"
+               data-name="{{ p.name|escapejs }}"
+               data-price="{{ p.price }}"
+               data-stock="{{ p.stock }}"
+               data-category="{{ cat_data.category.id }}">
+            {% if p.image %}
+              <img src="{{ p.image.url }}" class="w-full h-32 object-cover mb-2 rounded">
+            {% else %}
+              <img src="https://www.creativefabrica.com/wp-content/uploads/2020/02/11/Food-Logo-Graphics-1-70.jpg" class="w-full h-32 object-cover mb-2 rounded">
+            {% endif %}
+            <p class="font-semibold text-sm truncate mb-1">{{ p.name }}</p>
+            <div class="flex justify-between text-sm mt-1">
+              <span class="font-bold">₹{{ p.price }}</span>
+              <span class="text-gray-500">Stock: {{ p.stock }}</span>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% endfor %}
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toastContainer" class="toast-container"></div>
+
+  </section>
+
+  <!-- CART SECTION -->
+  <aside class="w-96 bg-white shadow-lg p-6 flex flex-col" style="margin-top: -10px;height: 600px;">
+
+    <h2 class="text-xl font-bold mb-4">Current Order</h2>
+
+    <!-- SELECT EMPLOYEE -->
+    <select id="supplierSelect" class="border p-2 rounded mb-3 w-full">
+      <option value="">Select</option>
+      {% for u in users %}
+        <option value="{{ u.id }}">{{ u.First_name }}</option>
+      {% endfor %}
+    </select>
+
+    <!-- CART ITEMS -->
+    <div id="cartItems" class="flex-grow-1 overflow-auto mb-3"></div>
+
+    <!-- PAYMENT OPTIONS -->
+    <div class="mb-3">
+      <label class="font-semibold mb-1 block">Payment Type</label>
+      <div class="flex flex-wrap gap-2">
+        <label class="flex items-center">
+          <input type="radio" name="paymentType" value="credit" class="form-radio" checked>
+          <span class="ml-2">Credit</span>
+        </label>
+        <label class="flex items-center">
+          <input type="radio" name="paymentType" value="cash" class="form-radio">
+          <span class="ml-2">Cash</span>
+        </label>
+        <label class="flex items-center">
+          <input type="radio" name="paymentType" value="card" class="form-radio">
+          <span class="ml-2">Card</span>
+        </label>
+        <label class="flex items-center">
+          <input type="radio" name="paymentType" value="upi" class="form-radio">
+          <span class="ml-2">UPI</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- CARD SECTION -->
+    <div id="cardSection" class="hidden mb-3">
+      <label class="font-semibold mb-1 block">Card Bank</label>
+      <div class="flex gap-2 flex-wrap">
+        <label class="flex items-center"><input type="radio" name="cardType" value="sbi"><span class="ml-2">SBI</span></label>
+        <label class="flex items-center"><input type="radio" name="cardType" value="axis"><span class="ml-2">Axis</span></label>
+        <label class="flex items-center"><input type="radio" name="cardType" value="federal"><span class="ml-2">Federal</span></label>
+      </div>
+    </div>
+
+    <!-- UPI SECTION -->
+    <div id="upiSection" class="hidden mb-3">
+      <label class="font-semibold mb-1 block">UPI App</label>
+      <div class="flex gap-2 flex-wrap">
+        <label class="flex items-center"><input type="radio" name="upiType" value="gpay"><span class="ml-2">Google Pay</span></label>
+        <label class="flex items-center"><input type="radio" name="upiType" value="phonepe"><span class="ml-2">PhonePe</span></label>
+        <label class="flex items-center"><input type="radio" name="upiType" value="paytm"><span class="ml-2">Paytm</span></label>
+      </div>
+    </div>
+
+    <!-- TOTALS -->
+    <div class="border-t pt-3 mt-auto">
+      <div class="flex justify-between"><span>Subtotal</span><span id="subtotal">₹0.00</span></div>
+      <div class="flex justify-between font-bold text-lg mt-1">
+        <span>Total</span><span id="total">₹0.00</span>
+      </div>
+      <button id="checkoutBtn" class="btn w-full mt-3 py-2 rounded " style="background-color: darkblue;color: white;">
+        Checkout
+      </button>
+    </div>
+
+  </aside>
+
+</div>
+
+<!-- SCRIPTS -->
+<script>
+  // CATEGORY FILTER + SEARCH
+  const categoryButtons = document.querySelectorAll(".category-btn");
+  const productItems = document.querySelectorAll(".product-item");
+  const searchInput = document.getElementById("search");
+
+  categoryButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      categoryButtons.forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      filterProducts(btn.dataset.category, searchInput.value.toLowerCase());
+    });
+  });
+
+  searchInput.addEventListener("input", () => {
+    const active = document.querySelector(".category-btn.active");
+    filterProducts(active?.dataset.category || "all", searchInput.value.toLowerCase());
+  });
+
+  function filterProducts(category, search) {
+    productItems.forEach(item => {
+      const matchCategory = category === "all" || item.dataset.category === category;
+      const matchSearch = item.dataset.name.includes(search);
+      item.style.display = matchCategory && matchSearch ? "block" : "none";
+    });
+  }
+
+  // TOAST
+  function showToast(message, type='success', timeout=3000){
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast-custom toast-${type}`;
+    toast.innerText = message;
+    container.appendChild(toast);
+    setTimeout(()=> toast.classList.add('show'), 10);
+    setTimeout(()=> { toast.classList.remove('show'); setTimeout(()=> toast.remove(), 300); }, timeout);
+  }
+
+  // PAYMENT SHOW/HIDE
+  const paymentRadios = document.querySelectorAll('input[name="paymentType"]');
+  const cardSection = document.getElementById("cardSection");
+  const upiSection = document.getElementById("upiSection");
+
+  paymentRadios.forEach(radio => {
+    radio.addEventListener("change", () => {
+      cardSection.classList.toggle("hidden", radio.value !== "card");
+      upiSection.classList.toggle("hidden", radio.value !== "upi");
+    });
+  });
+
+  // CART LOGIC
+  const cart = [];
+  const cartItems = document.getElementById("cartItems");
+  const subtotalEl = document.getElementById("subtotal");
+  const totalEl = document.getElementById("total");
+  const supplierSelect = document.getElementById("supplierSelect");
+
+  document.querySelectorAll(".product-card").forEach(card => {
+    card.addEventListener("click", () => {
+      const id = +card.dataset.id;
+      const name = card.dataset.name;
+      const price = +card.dataset.price;
+      const stock = +card.dataset.stock;
+      let item = cart.find(i => i.id === id);
+      if (item) {
+        if (item.qty + 1 > stock) return showToast("Stock limit reached", "warning");
+        item.qty++;
+      } else {
+        cart.push({ id, name, price, qty: 1, stock });
+        showToast(`${name} added to cart`, "success");
+      }
+      renderCart();
+    });
+  });
+
+  function renderCart() {
+    if (!cart.length) {
+      cartItems.innerHTML = `<p class="text-gray-400 text-center">Cart empty</p>`;
+    } else {
+      cartItems.innerHTML = cart.map(i => `
+        <div class="flex justify-between items-center bg-gray-100 p-2 rounded mb-2">
+          <div class="flex-1">
+            <p class="font-semibold text-sm">${i.name}</p>
+            <p class="text-xs text-gray-600">₹${i.price} each</p>
+          </div>
+          <input type="number" min="1" max="${i.stock}" value="${i.qty}" 
+            oninput="updateQty(${i.id}, this.value)" class="w-16 border rounded px-2 py-1 text-center">
+          <button onclick="removeItem(${i.id})" class="text-red-600 font-bold px-2" title="Remove">✕</button>
+        </div>
+      `).join("");
+    }
+    recalcTotals();
+  }
+
+  function recalcTotals() {
+    const subtotal = cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+    subtotalEl.innerText = `₹${subtotal.toFixed(2)}`;
+    totalEl.innerText = `₹${subtotal.toFixed(2)}`;
+  }
+
+  function updateQty(id, value) {
+    const item = cart.find(i => i.id === id);
+    if (!item) return;
+    let qty = parseInt(value);
+    if (isNaN(qty) || qty < 1) qty = 1;
+    if (qty > item.stock) { qty = item.stock; showToast("Stock limit reached", "warning"); }
+    item.qty = qty;
+    recalcTotals();
+  }
+
+  function removeItem(id) {
+    const index = cart.findIndex(i => i.id === id);
+    if (index !== -1) { cart.splice(index, 1); showToast("Item removed", "error"); renderCart(); }
+  }
+
+  // CHECKOUT
+  function getCookie(name) {
+    let value = null;
+    document.cookie.split(";").forEach(c => { c = c.trim(); if (c.startsWith(name + "=")) value = decodeURIComponent(c.slice(name.length + 1)); });
+    return value;
+  }
+  const csrftoken = getCookie("csrftoken");
+
+  document.getElementById("checkoutBtn").addEventListener("click", () => {
+    const paymentType = document.querySelector('input[name="paymentType"]:checked')?.value;
+    const cardType = document.querySelector('input[name="cardType"]:checked')?.value;
+    const upiType = document.querySelector('input[name="upiType"]:checked')?.value;
+
+    if (!supplierSelect.value) return showToast("Please select employee", "warning");
+    if (!paymentType) return showToast("Please select payment type", "warning");
+    if (!cart.length) return showToast("Cart is empty", "warning");
+
+    fetch("{% url 'api_checkout' %}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken },
+      body: JSON.stringify({
+        supplier_id: supplierSelect.value,
+        payment_type: paymentType,
+        card_type: cardType || null,
+        upi_type: upiType || null,
+        items: cart.map(i => ({ product_id: i.id, quantity: i.qty, price: i.price }))
+      })
+    })
+    .then(res => res.json())
+    .then(data => { showToast(`Order saved (#${data.order_id})`, "success"); cart.length = 0; renderCart(); })
+    .catch(() => { showToast("Checkout failed", "error"); });
+  });
+
+  renderCart();
+</script>
+
+</body>
+</html>

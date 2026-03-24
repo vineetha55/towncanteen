@@ -1,0 +1,433 @@
+{% load static %}
+{% include 'supplier_nav.html' %}
+{% if has_new_orders %}{% include 'alerts.html' %}{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>POS System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 16px rgba(0,0,0,.08);
+    }
+    .category-btn.active {
+      background: #3B82F6;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+<div class="flex h-screen">
+
+  <!-- PRODUCTS -->
+  <section class="flex-1 p-6 overflow-y-auto">
+    <div class="flex items-center mb-4 gap-2">
+
+      <input id="search" class="border px-3 py-2 rounded" placeholder="Search">
+    </div>
+
+    <div class="flex gap-2 mb-4 overflow-x-auto">
+      <button class="category-btn active px-4 py-1 border rounded-full" data-category="all">All</button>
+      {% for c in categories %}
+        <button class="category-btn px-4 py-1 border rounded-full" data-category="{{ c.id }}">
+          {{ c.name }}
+        </button>
+      {% endfor %}
+    </div>
+
+    <div class="container mt-3">
+      <div class="row">
+
+        <!-- LEFT: Product Grid -->
+        <div class="col-lg-8 col-md-12">
+          <div class="row g-3" id="productGrid">
+            {% for p in products %}
+            <div class="col-lg-3 col-md-4 col-sm-6 col-6 product-item" 
+                 data-id="{{ p.id }}"
+                 data-name="{{ p.name|lower|escapejs }}"
+                 data-category="{{ p.category_supplier.id }}">
+              <div class="product-card bg-white p-3 rounded shadow text-center cursor-pointer h-100"
+                   data-id="{{ p.id }}"
+                   data-name="{{ p.name|escapejs }}"
+                   data-price="{{ p.price }}"
+                   data-stock="{{ p.stock }}"
+                   data-category="{{ p.category_supplier.id }}">
+                {% if p.image %}
+                  <img src="{{ p.image.url }}" class="img-fluid mb-2" style="height:150px; object-fit:cover;">
+                {% else %}
+                <img src="https://www.creativefabrica.com/wp-content/uploads/2020/02/11/Food-Logo-Graphics-1-70.jpg" class="img-fluid mb-2" style="height:150px; object-fit:cover;">
+                {% endif %}
+                <p class="fw-semibold text-sm text-truncate mb-1">{{ p.name }}</p>
+                <div class="d-flex justify-content-between text-sm mt-1">
+                  <span class="fw-bold">₹{{ p.price }}</span>
+                  <span class="text-muted">Stock: {{ p.stock }}</span>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- TOAST CONTAINER -->
+<div id="toastContainer" class="toast-container"></div>
+
+<style>
+/* Container fixed at top-right */
+.toast-container {
+  position: fixed;
+  top: 15px;
+  right: 15px;
+  z-index: 9999;
+}
+
+/* Toast box */
+.toast-custom {
+  width: auto;            /* ✅ fixed width */
+  background: #333;
+  color: #fff;
+  padding: 12px 14px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: all 0.3s ease;
+  font-size: 14px;
+}
+
+/* Show animation */
+.toast-custom.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Variants */
+.toast-success { background: #16a34a; }
+.toast-error   { background: #dc2626; }
+.toast-warning { background: #f59e0b; color: #000; }
+</style>
+
+<script>
+  function showToast(message, type='success', timeout=3000){
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+  
+    toast.className = `toast-custom toast-${type}`;
+    toast.innerText = message;
+  
+    container.appendChild(toast);
+  
+    setTimeout(()=> toast.classList.add('show'), 10);
+  
+    setTimeout(()=>{
+      toast.classList.remove('show');
+      setTimeout(()=> toast.remove(), 300);
+    }, timeout);
+  }
+  </script>
+    
+        <!-- RIGHT: Cart -->
+        <div class="col-lg-4 col-md-12" style="margin-top: -150px;">
+          <aside class="bg-white shadow-lg p-6 d-flex flex-column" style="height:600px;padding:15px;">
+
+            <h2 class="text-xl fw-bold mb-4">Current Order</h2>
+
+            <select id="supplierSelect" class="border p-2 rounded mb-3 w-100">
+              <option value="">Select Branch</option>
+              {% for u in users %}
+                <option value="{{ u.id }}">{{ u.First_name }}</option>
+              {% endfor %}
+            </select>
+
+            <div id="cartItems" class="flex-grow-1 overflow-auto mb-3"></div>
+
+            <!-- Payment Options -->
+            <div class="mb-3">
+              <label class="fw-semibold mb-1 d-block">Payment Type</label>
+              <div class="d-flex flex-wrap gap-2">
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="paymentType" value="credit" class="form-radio" checked>
+                  <span class="ms-2">Credit</span>
+                </label>
+                
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="paymentType" value="cash" class="form-radio">
+                  <span class="ms-2">Cash</span>
+                </label>
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="paymentType" value="card" class="form-radio">
+                  <span class="ms-2">Card</span>
+                </label>
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="paymentType" value="upi" class="form-radio">
+                  <span class="ms-2">UPI</span>
+                </label>
+           
+                <!-- <label class="d-flex align-items-center">
+                  <input type="radio" name="paymentType" value="split" class="form-radio">
+                  <span class="ms-2">Split</span>
+                </label> -->
+              </div>
+            </div>
+
+            <div id="cardSection" class="d-none mb-3">
+              <label class="fw-semibold mb-1 d-block">Card Bank</label>
+              <div class="d-flex gap-2 flex-wrap">
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="cardType" value="sbi" class="form-radio">
+                  <span class="ms-2">SBI</span>
+                </label>
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="cardType" value="axis" class="form-radio">
+                  <span class="ms-2">Axis</span>
+                </label>
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="cardType" value="federal" class="form-radio">
+                  <span class="ms-2">Federal</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="upiSection" class="d-none mb-3">
+              <label class="fw-semibold mb-1 d-block">UPI App</label>
+              <div class="d-flex gap-2 flex-wrap">
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="upiType" value="gpay" class="form-radio">
+                  <span class="ms-2">Google Pay</span>
+                </label>
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="upiType" value="phonepe" class="form-radio">
+                  <span class="ms-2">PhonePe</span>
+                </label>
+                <label class="d-flex align-items-center">
+                  <input type="radio" name="upiType" value="paytm" class="form-radio">
+                  <span class="ms-2">Paytm</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="border-top pt-3 mt-auto">
+              <div class="d-flex justify-content-between"><span>Subtotal</span><span id="subtotal">₹0.00</span></div>
+              <div class="d-flex justify-content-between fw-bold fs-5">
+                <span>Total</span><span id="total">₹0.00</span>
+              </div>
+
+              <button id="checkoutBtn" class="btn btn-success w-100 mt-3">Checkout</button>
+            </div>
+
+          </aside>
+        </div>
+
+      </div>
+    </div>
+    <script>
+      const categoryButtons = document.querySelectorAll(".category-btn");
+      const productItems = document.querySelectorAll(".product-item");
+      const searchInput = document.getElementById("search");
+      
+      categoryButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          categoryButtons.forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+      
+          filterProducts(btn.dataset.category, searchInput.value.toLowerCase());
+        });
+      });
+      
+      searchInput.addEventListener("input", () => {
+        const active = document.querySelector(".category-btn.active");
+        filterProducts(active?.dataset.category || "all", searchInput.value.toLowerCase());
+      });
+      
+      function filterProducts(category, search) {
+        productItems.forEach(item => {
+          const matchCategory = category === "all" || item.dataset.category === category;
+          const matchSearch = item.dataset.name.toLowerCase().includes(search);
+          item.style.display = matchCategory && matchSearch ? "block" : "none";
+        });
+      }
+      </script>
+
+<script>
+  const paymentRadios = document.querySelectorAll('input[name="paymentType"]');
+  const cardSection = document.getElementById("cardSection");
+  const upiSection = document.getElementById("upiSection");
+  
+  paymentRadios.forEach(radio => {
+    radio.addEventListener("change", () => {
+      cardSection.classList.toggle("d-none", radio.value !== "card");
+      upiSection.classList.toggle("d-none", radio.value !== "upi");
+    });
+  });
+  </script>
+<script>
+  function getCookie(name) {
+    let value = null;
+    document.cookie.split(";").forEach(c => {
+      c = c.trim();
+      if (c.startsWith(name + "=")) {
+        value = decodeURIComponent(c.slice(name.length + 1));
+      }
+    });
+    return value;
+  }
+  const csrftoken = getCookie("csrftoken");
+  </script>
+<script>
+  const cart = [];
+  const cartItems = document.getElementById("cartItems");
+  const subtotalEl = document.getElementById("subtotal");
+  const totalEl = document.getElementById("total");
+  const supplierSelect = document.getElementById("supplierSelect");
+
+  /* ADD PRODUCT */
+  document.querySelectorAll(".product-card").forEach(card => {
+    card.addEventListener("click", () => {
+      const id = +card.dataset.id;
+      const name = card.dataset.name;
+      const price = +card.dataset.price;
+      const stock = +card.dataset.stock;
+
+      let item = cart.find(i => i.id === id);
+
+      if (item) {
+        if (item.qty + 1 > stock) {
+          showToast("Stock limit reached", "warning");
+          return;
+        }
+        item.qty++;
+      } else {
+        cart.push({ id, name, price, qty: 1, stock });
+        showToast(`${name} added to cart`, "success");
+      }
+
+      renderCart();
+    });
+  });
+
+  /* RENDER CART */
+  function renderCart() {
+    if (!cart.length) {
+      cartItems.innerHTML = `<p class="text-gray-400 text-center">Cart empty</p>`;
+    } else {
+      cartItems.innerHTML = cart.map(i => `
+        <div class="flex justify-between items-center bg-gray-100 p-2 rounded mb-2">
+          
+          <div class="flex-1">
+            <p class="font-semibold text-sm">${i.name}</p>
+            <p class="text-xs text-gray-600">₹${i.price} each</p>
+          </div>
+
+          <input
+            type="number"
+            min="1"
+            max="${i.stock}"
+            value="${i.qty}"
+            oninput="updateQty(${i.id}, this.value)"
+            class="w-16 border rounded px-2 py-1 text-center"
+          >
+
+          <button 
+            onclick="removeItem(${i.id})"
+            class="text-red-600 font-bold px-2"
+            title="Remove">
+            ✕
+          </button>
+
+        </div>
+      `).join("");
+    }
+
+    recalcTotals();
+  }
+
+  /* AUTO RECALCULATE TOTALS */
+  function recalcTotals() {
+    const subtotal = cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+    subtotalEl.innerText = `₹${subtotal.toFixed(2)}`;
+    totalEl.innerText = `₹${subtotal.toFixed(2)}`;
+  }
+
+  /* MANUAL QTY UPDATE (INSTANT) */
+  function updateQty(id, value) {
+    const item = cart.find(i => i.id === id);
+    if (!item) return;
+
+    let qty = parseInt(value);
+
+    if (isNaN(qty) || qty < 1) qty = 1;
+
+    if (qty > item.stock) {
+      qty = item.stock;
+      showToast("Stock limit reached", "warning");
+    }
+
+    item.qty = qty;
+    recalcTotals(); // 🔥 instant calculation
+  }
+
+  /* REMOVE ITEM */
+  function removeItem(id) {
+    const index = cart.findIndex(i => i.id === id);
+    if (index !== -1) {
+      cart.splice(index, 1);
+      showToast("Item removed", "error");
+      renderCart();
+    }
+  }
+
+  /* CHECKOUT */
+  document.getElementById("checkoutBtn").addEventListener("click", () => {
+    const paymentType = document.querySelector('input[name="paymentType"]:checked')?.value;
+    const cardType = document.querySelector('input[name="cardType"]:checked')?.value;
+    const upiType = document.querySelector('input[name="upiType"]:checked')?.value;
+
+    if (!supplierSelect.value)
+      return showToast("Please select supplier", "warning");
+
+    if (!paymentType)
+      return showToast("Please select payment type", "warning");
+
+    if (!cart.length)
+      return showToast("Cart is empty", "warning");
+
+    fetch("{% url 'api_checkoutt' %}", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrftoken
+      },
+      body: JSON.stringify({
+        supplier_id: supplierSelect.value,
+        payment_type: paymentType,
+        card_type: cardType || null,
+        upi_type: upiType || null,
+        items: cart.map(i => ({
+          product_id: i.id,
+          quantity: i.qty,
+          price: i.price
+        }))
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      showToast(`Order saved (#${data.order_id})`, "success");
+      cart.length = 0;
+      renderCart();
+    })
+    .catch(() => {
+      showToast("Checkout failed", "error");
+    });
+  });
+
+  renderCart();
+</script>
+
+</div>
+</body>
+</html>

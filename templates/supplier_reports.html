@@ -1,0 +1,209 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplier | Payment Reports</title>
+
+<link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700" rel="stylesheet">
+
+<style>
+body{
+    font-family:'Poppins',sans-serif;
+    background:#f4f6f9;
+    padding:20px;
+}
+.a4-container{
+    max-width:1000px;
+    margin:auto;
+    background:#fff;
+    padding:25px 30px;
+}
+.top-filter{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:20px;
+}
+.top-filter select,
+.top-filter input,
+.top-filter button,
+.top-filter a{
+    padding:6px 10px;
+    font-size:.85rem;
+    border-radius:4px;
+    border:1px solid #ccc;
+}
+.top-filter button{
+    background:#000;
+    color:#fff;
+    cursor:pointer;
+    border:none;
+}
+.top-filter a{
+    background:#777;
+    color:#fff;
+    text-decoration:none;
+}
+.dashboard-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:25px;
+}
+.card{padding:10px 15px;}
+.stat-row{
+    display:flex;
+    justify-content:space-between;
+    padding:6px 0;
+    border-bottom:1px dashed #ddd;
+    font-size:.9rem;
+}
+.stat-row:last-child{border-bottom:none;}
+.section-title{margin-top:15px;font-weight:600;}
+
+@media(max-width:768px){
+    .dashboard-grid{grid-template-columns:1fr;}
+}
+@media print{
+    body{background:#fff;padding:0;}
+    .no-print{display:none!important;}
+    .a4-container{padding:10px;}
+    .dashboard-grid{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="a4-container" id="reportContent">
+<h4 style="text-align:center;margin-bottom:20px;">Maa Payment Report</h4>
+
+<form method="get" class="top-filter no-print">
+    <!-- USER -->
+    <select name="user">
+        <option value="">All Branches</option>
+        {% for u in users %}
+        <option value="{{ u.id }}"
+            {% if selected_user_id == u.id|stringformat:"s" %}selected{% endif %}>
+            {{ u.First_name }}
+        </option>
+        {% endfor %}
+    </select>
+
+    <!-- FILTER -->
+    <select name="filter" id="filterType" onchange="toggleCustomDates()">
+        <option value="today" {% if filter_type == 'today' %}selected{% endif %}>Today</option>
+        <option value="yesterday" {% if filter_type == 'yesterday' %}selected{% endif %}>Yesterday</option>
+        <option value="week" {% if filter_type == 'week' %}selected{% endif %}>This Week</option>
+        <option value="month" {% if filter_type == 'month' %}selected{% endif %}>This Month</option>
+        <option value="year" {% if filter_type == 'year' %}selected{% endif %}>This Year</option>
+        <option value="custom" {% if filter_type == 'custom' %}selected{% endif %}>Custom</option>
+    </select>
+
+    <div id="customDatesBox"
+        style="display:{% if filter_type == 'custom' %}flex{% else %}none{% endif %};gap:5px;">
+        <input type="date" name="start_date" value="{{ start_date }}">
+        <input type="date" name="end_date" value="{{ end_date }}">
+    </div>
+
+    <button type="submit">Apply</button>
+    <a href="{% url 'supplier_reports' %}">Reset</a>
+
+    <button type="button" onclick="window.print()">Print</button>
+
+    <button type="button" onclick="exportExcel()">Excel</button>
+    <button type="button" onclick="location.href='{% url 'supplier_home' %}'">Exit</button>
+</form>
+
+<div class="dashboard-grid">
+<div class="card">
+    <div class="stat-row"><span>Total Orders</span><span>{{ total_orders }}</span></div>
+    <div class="stat-row"><span>Total Sales</span><span>₹ {{ total_sales }}</span></div>
+    <div class="stat-row"><span>Cash Collected</span><span>₹ {{ cash_total }}</span></div>
+    <div class="stat-row"><span>Credit Outstanding</span><span>₹ {{ credit_total }}</span></div>
+</div>
+
+<div class="card">
+    <div class="stat-row"><span>Cash</span><span>₹ {{ cash_total }}</span></div>
+    <div class="stat-row"><span>Credit</span><span>₹ {{ credit_total }}</span></div>
+
+    <div class="stat-row" style="font-weight:600">
+        <span>Cash in Hand</span><span id="grandTotal"></span>
+    </div>
+
+    <div class="section-title">UPI Payments</div>
+    {% for u in upi_breakdown %}
+    <div class="stat-row">
+        <span>{{ u.upi_type }}</span>
+        <span class="upiAmount">₹ {{ u.amount }}</span>
+    </div>
+    {% endfor %}
+    <div class="stat-row" style="font-weight:600">
+        <span>Total UPI</span><span id="upiTotal"></span>
+    </div>
+
+    <div class="section-title">Card Payments</div>
+    {% for c in card_breakdown %}
+    <div class="stat-row">
+        <span>{{ c.card_type }}</span>
+        <span class="cardAmount">₹ {{ c.amount }}</span>
+    </div>
+    {% endfor %}
+    <div class="stat-row" style="font-weight:600">
+        <span>Total Cards</span><span id="totalCards"></span>
+    </div>
+</div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<script>
+function toggleCustomDates(){
+    document.getElementById("customDatesBox").style.display =
+        document.getElementById("filterType").value === "custom" ? "flex" : "none";
+}
+
+function calculateTotals(){
+    let cash={{ cash_total|default:0 }};
+    let credit={{ credit_total|default:0 }};
+    document.getElementById("grandTotal").innerText="₹ "+(cash-credit).toFixed(2);
+
+    let upi=0;
+    document.querySelectorAll(".upiAmount").forEach(e=>{
+        upi+=parseFloat(e.innerText.replace("₹",""))||0;
+    });
+    document.getElementById("upiTotal").innerText="₹ "+upi.toFixed(2);
+
+    let card=0;
+    document.querySelectorAll(".cardAmount").forEach(e=>{
+        card+=parseFloat(e.innerText.replace("₹",""))||0;
+    });
+    document.getElementById("totalCards").innerText="₹ "+card.toFixed(2);
+}
+
+function downloadPDF(){
+    html2pdf().set({
+        filename:'Supplier_Payment_Report.pdf',
+        jsPDF:{format:'a4'}
+    }).from(document.getElementById("reportContent")).save();
+}
+
+function exportExcel(){
+    let data=[];
+    document.querySelectorAll(".stat-row").forEach(r=>{
+        let s=r.querySelectorAll("span");
+        if(s.length===2) data.push([s[0].innerText,s[1].innerText]);
+    });
+    let ws=XLSX.utils.aoa_to_sheet(data);
+    let wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,"Report");
+    XLSX.writeFile(wb,"Supplier_Report.xlsx");
+}
+calculateTotals();
+</script>
+
+</body>
+</html>

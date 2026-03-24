@@ -1,0 +1,330 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+{% if messages %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cash Close | {{ display_shift.date }} - Shift {{ display_shift.shift_number }}</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+    body { background-color: #f8f9fa; }
+
+    .card-header {
+        font-size: 1.3rem;
+        font-weight: 600;
+        padding: 0.9rem 1.2rem;
+    }
+
+    .daily-summary-box {
+        border-left: 5px solid #ffc107;
+        background-color: #fff3cd;
+        color: #664d03;
+        padding: 18px;
+    }
+
+    .summary-label {
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+
+    .summary-amount {
+        font-size: 1.3rem;
+        font-weight: bold;
+    }
+
+    .btn-sm { padding: 4px 10px; }
+
+    @media(max-width: 768px) {
+        .summary-amount { font-size: 1.1rem; }
+        .right-actions { flex-direction: column; width: 100%; gap: 0.5rem; }
+        .right-actions a, .right-actions button { width: 100%; }
+    }
+</style>
+</head>
+
+<body>
+
+<div >
+
+    <!-- PAGE HEADER -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center flex-wrap">
+            <span>Cash Close for {{ display_shift.date }} — Shift {{ display_shift.shift_number }}</span>
+
+            <span class="badge {% if display_shift.is_closed %}bg-danger{% else %}bg-success{% endif %} fs-6">
+                {% if display_shift.is_closed %} CLOSED (Review) {% else %} OPEN (Ready for Closing) {% endif %}
+            </span>
+        </div>
+
+        <div class="card-body">
+
+            {% if daily_totals %}
+            <!-- DAILY SUMMARY BOX -->
+            <div class="daily-summary-box rounded mb-4">
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap">
+
+                    <!-- LEFT SIDE: Opening + Cash In + Cash Out -->
+                    <div>
+                        <h5 class="text-dark mb-3">Total Cash for {{ display_shift.date }} (All Closed Shifts)</h5>
+
+                        <div class="row">
+                            <!-- OPENING BALANCE -->
+                            <div class="col-md-4 mb-3">
+                                <div class="summary-label">Opening Balance:</div>
+                                <div class="summary-amount text-success">
+                                    ₹{{ display_shift.opening_balance|floatformat:2 }}
+                                </div>
+                            </div>
+
+                            <!-- CASH IN -->
+                            <div class="col-md-4 mb-3 text-center">
+                                <div class="summary-label">Cash In</div>
+                                <div class="summary-amount">
+                                    ₹<span id="cashInDisplayStatic">{{ display_shift.cash_in|floatformat:2 }}</span>
+                                </div>
+                            </div>
+
+                            <!-- CASH OUT -->
+                            <div class="col-md-4 mb-3 text-center">
+                                <div class="summary-label">Cash Out</div>
+                                <div class="summary-amount">
+                                    ₹<span id="cashOutDisplayStatic">{{ display_shift.cash_out|floatformat:2 }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT SIDE ACTION BUTTONS -->
+                    <div class="d-flex align-items-center gap-2 right-actions mt-3 mt-md-0">
+
+                        <!-- ADD CASH IN -->
+                        <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#cashInModal">
+                            <i class="bi bi-cash-stack me-1"></i> Cash In
+                        </button>
+
+                        <!-- ADD CASH OUT -->
+                        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cashOutModal">
+                            <i class="bi bi-wallet2 me-1"></i> Cash Out
+                        </button>
+
+
+                    </div>
+
+                </div>
+
+            </div>
+            {% endif %}
+
+            <!-- Your remaining part of page (denomination, totals, close shift button etc.) stays below -->
+        </div>
+    </div>
+
+</div>
+
+
+<!-- ================= CASH IN MODAL ================= -->
+<div class="modal fade" id="cashInModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <form method="POST" action="{% url 'cashin_create_balances' %}">
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Cash In Entry</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="mb-3">
+                        <label class="form-label small">Description</label>
+                        <input type="text" name="description" class="form-control form-control-sm" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Amount</label>
+                        <input type="number" name="unit_amount" step="0.01" class="form-control form-control-sm" required>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-success btn-sm">Save</button>
+                    <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- ================= CASH OUT MODAL ================= -->
+<div class="modal fade" id="cashOutModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <form method="POST" action="{% url 'cashout_create_balances' %}">
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Cash Out Entry</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="mb-3">
+                        <label class="form-label small">Description</label>
+                        <input type="text" name="description" class="form-control form-control-sm" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Amount</label>
+                        <input type="number" name="unit_amount" step="0.01" class="form-control form-control-sm" required>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-danger btn-sm">Save</button>
+                    <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+
+
+
+            {% if not display_shift.is_closed %}
+            <form method="post" id="closeDayForm">
+                {% csrf_token %}
+                <div class="row mb-3 g-3">
+
+                    <!-- LEFT COLUMN: SHIFT SUMMARY + MANUAL TOTAL -->
+                    <div class="col-md-4">
+                        <div class="p-3 bg-light rounded shadow-sm h-100 cash-summary">
+                            <h6 class="text-secondary">Current Shift (Shift {{ display_shift.shift_number }})</h6>
+                            <p>Opening Balance: <strong>₹<span id="openingBalanceStatic">{{ display_shift.opening_balance|floatformat:2 }}</span></strong></p>
+                            <p>Cash In: <strong>₹<span id="cashInDisplayStatic">{{ display_shift.cash_in|floatformat:2 }}</span></strong></p>
+                            <p>Cash Out: <strong>₹<span id="cashOutDisplayStatic">{{ display_shift.cash_out|floatformat:2 }}</span></strong></p>
+                            <hr>
+                            <p>Total Counted Cash: <strong class="total-box" id="finalTotalDisplay">{{ display_shift.closing_balance|floatformat:2 }}</strong></p>
+
+                            <div class="mt-3">
+                                <label for="manual_total" class="form-label">Or Enter Manual Total (₹)</label>&nbsp;
+                                <input type="number" step="0.01" name="manual_total" id="manual_total" 
+                                class="form-control text-center" value="" min="0" 
+                                style="max-width: 120px; height:70px;display: inline-block;border-color: red;">
+                             <div class="form-text">If you enter a manual total, it will override denomination counts.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN: DENOMINATION FORM -->
+                    <div class="col-md-8">
+                        <div class="card p-3 shadow-sm bg-white rounded">
+
+                            <h5 class="mb-3">Physical Cash Count</h5>
+
+                            <div class="table-responsive mb-3" id="denomSection">
+                                <table class="table table-bordered denomination-table align-middle">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Denomination (₹)</th>
+                                            <th>Count</th>
+                                            <th>Subtotal (₹)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in denom_counts %}
+                                        <tr>
+                                            <td>{{ item.denomination }}</td>
+                                            <td>
+                                                <input type="number" class="form-control form-control-sm denom-count" 
+                                                       name="denom_{{ item.denomination }}" min="0" 
+                                                       value="{{ item.count }}" data-denom="{{ item.denomination }}">
+                                            </td>
+                                            <td class="subtotal">{{ item.subtotal|floatformat:2 }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <th colspan="2" class="text-end">Total from Denominations:</th>
+                                            <th class="total-box" id="totalDenominationCountForm">{{ display_shift.closing_balance|floatformat:2 }}</th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                            <div class="d-flex justify-content-end btn-group-end flex-wrap gap-2">
+                                <button type="submit" class="btn btn-success btn-lg">💰 Close Shift {{ display_shift.shift_number }}</button>
+                                <button type="reset" class="btn btn-secondary btn-lg" id="resetBtn">Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            {% else %}
+            <h5 class="mb-3 text-success">Final Cash Count (Shift Closed)</h5>
+            <p class="alert alert-info fs-5">
+                ₹{{ display_shift.closing_balance|floatformat:2 }} <br>
+                ✅ Shift {{ display_shift.shift_number }} was closed at {{ display_shift.closed_at|date:"Y-m-d H:i" }}.
+            </p>
+            {% endif %}
+
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const IS_FORM_ACTIVE = !{{ display_shift.is_closed|lower }};
+    const finalTotalDisplay = document.getElementById('finalTotalDisplay');
+    const totalDenominationCountForm = document.getElementById('totalDenominationCountForm');
+    const manualInput = document.getElementById('manual_total');
+
+    function updateTotals() {
+        let totalDenom = 0;
+
+        document.querySelectorAll('.denomination-table tbody tr').forEach(row => {
+            const denom = parseFloat(row.cells[0].innerText.trim()) || 0;
+            let count = parseInt(row.querySelector('input.denom-count')?.value || 0);
+            count = Math.max(0, count);
+            row.querySelector('.subtotal').innerText = (denom * count).toFixed(2);
+            totalDenom += denom * count;
+        });
+
+        totalDenominationCountForm.innerText = totalDenom.toFixed(2);
+
+        const manualTotal = parseFloat(manualInput.value) || 0;
+        finalTotalDisplay.innerText = manualTotal > 0 ? manualTotal.toFixed(2) : totalDenom.toFixed(2);
+    }
+
+    if(IS_FORM_ACTIVE){
+        document.querySelectorAll('.denom-count').forEach(input => input.addEventListener('input', updateTotals));
+        manualInput.addEventListener('input', updateTotals);
+        document.getElementById('resetBtn')?.addEventListener('click', () => setTimeout(updateTotals, 50));
+    }
+
+    updateTotals();
+});
+</script>
+
+</body>
+</html>

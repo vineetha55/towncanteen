@@ -1,0 +1,59 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+{% block content %}
+<div class="">
+    <div class="card shadow-sm rounded-4 p-4 mx-auto" style="max-width: 400px;">
+        <h4 class="card-title text-center mb-4">Set Opening Balance</h4>
+        <p class="text-center text-muted mb-3">{{ balance.date }}</p>
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label for="opening_balance" class="form-label">Opening Balance</label>
+                <div class="input-group">
+                    <span class="input-group-text">₹</span>
+                    <input type="number" step="0.01" name="opening_balance" id="opening_balance" 
+                           class="form-control form-control-lg text-end" 
+                           value="{{ balance.opening_balance }}" placeholder="0.00">
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between mt-4">
+                <button type="button" class="btn btn-secondary w-45" onclick="window.history.back()">Cancel</button>
+                <button type="submit" class="btn btn-primary w-45">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div class="position-fixed top-0 end-0 p-3" style="z-index: 1080">
+    {% for message in messages %}
+    <div class="toast align-items-center text-bg-{{ message.tags }} border-0 mb-2" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body">
+                {{ message }}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Bootstrap JS (required for toast) -->
+
+<script>
+    // Initialize all toasts
+    var toastElList = [].slice.call(document.querySelectorAll('.toast'))
+    var toastList = toastElList.map(function(toastEl) {
+        var t = new bootstrap.Toast(toastEl, { delay: 3000 });
+        t.show();
+        return t;
+    });
+</script>
+{% endblock %}

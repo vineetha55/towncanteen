@@ -1,0 +1,58 @@
+{% load static %}
+{% include 'admin_navbar.html' %}
+
+<div class="container mt-4">
+  <h2 class="mb-3">Employees</h2>
+
+  <!-- Table for desktop -->
+  <div class="d-none d-md-block">
+    <table class="table table-striped table-hover">
+      <thead class="table-dark">
+        <tr>
+          <th>#</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Mobile Number</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>{{ user.First_name }}</td>
+          <td>{{ user.Email }}</td>
+          <td>{{ user.Mobile_Number }}</td>
+          <td>
+            <a href="{% url 'user_daily_balances' user.id %}" class="btn btn-sm btn-primary">
+              View Balances
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" class="text-center">No employees found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Cards for mobile -->
+  <div class="d-md-none">
+    {% for user in users %}
+    <div class="card mb-3 shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">{{ user.First_name }}</h5>
+        <p class="card-text"><strong>Email:</strong> {{ user.Email }}</p>
+        <p class="card-text"><strong>Mobile:</strong> {{ user.Mobile_Number }}</p>
+        <a href="{% url 'user_daily_balances' user.id %}" class="btn btn-primary btn-sm w-100">
+          View Balances
+        </a>
+      </div>
+    </div>
+    {% empty %}
+    <p class="text-center">No employees found.</p>
+    {% endfor %}
+  </div>
+</div>

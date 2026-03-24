@@ -1,0 +1,3152 @@
+from django.shortcuts import render, redirect
+from . models import *
+from django.http import HttpResponse, HttpResponseRedirect
+import datetime
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.models import User, auth
+from . decorators import *
+from django.contrib import messages
+from datetime import date
+from django.core import serializers
+import json
+from django.core.files.storage import FileSystemStorage
+from django.db.models import Q
+from django.utils import timezone
+from django.core.files.storage import FileSystemStorage, default_storage
+from django.contrib.auth.hashers import make_password
+from django.core.exceptions import MultipleObjectsReturned
+from django.contrib.auth.hashers import make_password
+from django.core.files.storage import FileSystemStorage
+from django.contrib import messages, auth
+from django.shortcuts import render, redirect
+from datetime import datetime
+
+from django.contrib.auth.models import User
+
+@login_required
+@logged_inn2
+
+
+def admin_home(request):
+    # Check if admin is logged in
+    if 'logg' not in request.session:
+        return redirect('login')
+
+    # Logged-in admin
+    bok = Registration.objects.get(id=request.session['logg'])
+    gtt = Registration.objects.filter(User_role = 'employee')
+    # User/Admin/Staff counts
+    total_users = Registration.objects.count()
+    total_admins = Registration.objects.filter(User_role='admin').count()
+    total_staff = StaffProfile.objects.count()
+
+    # Category counts
+    total_categories = Category.objects.count()
+    available_categories = Category.objects.filter(is_available=True).count()
+    unavailable_categories = total_categories - available_categories
+
+    # Product counts
+    total_products = Product.objects.count()
+    available_products = Product.objects.filter(is_available=True).count()
+    unavailable_products = total_products - available_products
+
+
+
+    # Order counts and revenue
+    orders = Order.objects.all()
+    total_orders = orders.count()
+
+    total_revenue = 0
+    for order in orders:
+        total_revenue += order.total_amount or 0  # manual sum
+
+    latest_orders = orders.order_by('-created_at')[:5]
+
+    # Context for template
+    context = {
+        'bok': bok,
+        'total_users': total_users,
+        'total_admins': total_admins,
+        'total_staff': total_staff,
+        'total_categories': total_categories,
+        'available_categories': available_categories,
+        'unavailable_categories': unavailable_categories,
+        'total_products': total_products,
+        'available_products': available_products,
+        'unavailable_products': unavailable_products,
+        'gtt':gtt,
+        'total_orders': total_orders,
+        'total_revenue': total_revenue,
+        'latest_orders': latest_orders,
+    }
+
+    return render(request, 'admin_home.html', context)
+
+
+def logged_out(request):
+    del request.session['logg']
+    auth.logout(request)
+    if 'logg' in request.session:
+        del request.session['logg']
+        return redirect('home')
+    return redirect('home')
+
+def login(request):
+    if request.method == 'POST':
+        username = request.POST.get("user_name")
+        password = request.POST.get("pword")
+        user = auth.authenticate(username=username, password=password)
+        if user is None:
+            messages.error(request, 'Username or Password is Incorrect')
+            return render(request, 'login.html')
+        auth.login(request, user)
+
+        try:
+            registration = Registration.objects.get(user=user, Password=password)
+            usertype = registration.User_role
+            if usertype == 'admin':
+                request.session['logg'] = registration.id
+                return redirect("admin_home")
+            elif usertype == 'employee':
+                request.session['logg'] = registration.id
+                registration.save()
+                return redirect('employee_home')
+            else:
+                messages.error(request, 'Your access to the website is blocked. Please contact admin')
+                return render(request, 'login.html')
+        except Registration.DoesNotExist:
+            messages.error(request, 'Username or password entered is incorrect')
+            return render(request, 'login.html')
+        except MultipleObjectsReturned:
+
+            registrations = Registration.objects.filter(user=user, Password=password)
+            return render(request, 'choose_account.html', {'registrations': registrations})
+    else:
+        return render(request, 'login.html')
+
+
+def delete_admin(request, id):
+    bb1 = Registration.objects.get(id = id)
+    User.objects.get(email = bb1.Email).delete()
+    messages.success(request, 'You have successfully resigned from administration')
+    return redirect('home')
+
+def edit_admin(request):
+    bok = Registration.objects.get(id=request.session['logg'])
+    gtt = Registration.objects.filter(User_role = 'admin')
+    bb1 = Registration.objects.get(User_role = 'admin')
+    um = User.objects.get(email=bb1.Email)
+    return render(request, 'update_adminn.html',{'bb1':bb1,'um':um,'gtt':gtt,'bok':bok})
+
+
+
+
+
+
+def del_admin(request, id):
+    bb1 = Registration.objects.get(id = id)
+    User.objects.get(email = bb1.Email).delete()
+    messages.success(request, 'Added successfully')
+    return redirect('home')
+
+from django.shortcuts import render, redirect
+from django.contrib import messages, auth
+from django.contrib.auth.hashers import make_password
+from django.core.files.storage import FileSystemStorage
+from .models import Registration
+from django.contrib.auth.models import User
+from datetime import datetime
+def admin_rg(request):
+    if request.method == 'POST':
+        # Prevent multiple admins
+        if Registration.objects.filter(User_role='admin').exists():
+            messages.error(request, 'You are not allowed to be registered as admin')
+            return redirect('home')
+
+        # Collect form data
+        first_name = request.POST.get('first_name')
+        mobile_number = request.POST.get('mobile_number')
+        email = request.POST.get('email')
+        psw = request.POST.get('psw')
+        photo = request.FILES.get('photo')
+        admin_role = request.POST.get('adminn1')
+        user_name = request.POST.get('user_name')
+        gstin = request.POST.get('gstin')            # <-- NEW
+        address = request.POST.get('address')        # <-- NEW
+        current_date = datetime.now().strftime("%Y-%m-%d")
+
+        # Check if email already registered
+        if Registration.objects.filter(Email=email).exists():
+            messages.error(request, 'User already exists')
+            return render(request, 'register_admin.html')
+
+        # Check if username taken
+        if User.objects.filter(username=user_name).exists():
+            messages.error(request, 'Username taken. Please try another')
+            return render(request, 'register_admin.html')
+
+        # Create user
+        user = User.objects.create_user(username=user_name, email=email, password=psw)
+
+        # Create registration record
+        reg = Registration(
+            First_name=first_name,
+            Email=email,
+            Password=psw,  # Should ideally not be stored in plain text
+            Mobile_Number=mobile_number,
+            Registration_date=current_date,
+            User_role=admin_role,
+            gstin=gstin,          # <-- NEW
+            address=address,      # <-- NEW
+            user=user
+        )
+
+        if photo:
+            reg.Image = photo
+
+        reg.save()
+        messages.success(request, 'You have successfully registered as admin')
+        return redirect('home')
+
+    return render(request, 'register_admin.html')
+
+from django.contrib import messages, auth
+from django.contrib.auth.hashers import make_password
+from django.shortcuts import render, redirect
+from .models import Registration
+from django.contrib.auth.models import User
+
+
+def bnb(request):
+
+    # ------------------ FETCH ADMIN ------------------
+    try:
+        admin_reg = Registration.objects.get(User_role='admin')
+        admin_user = admin_reg.user
+    except Registration.DoesNotExist:
+        messages.error(request, "Admin user not found.")
+        return redirect('home')
+
+    # ------------------ POST UPDATE ------------------
+    if request.method == 'POST':
+
+        # Get form values
+        first_name = request.POST.get('first')
+        email = request.POST.get('em')
+        password = request.POST.get('psw')
+        username = request.POST.get('user_name')
+        mobile_number = request.POST.get('mobile_number')
+        address = request.POST.get('address')
+        gstin = request.POST.get('gstin')
+        photo = request.FILES.get('photo')
+
+        # Check username duplication except current admin
+        if User.objects.exclude(pk=admin_user.pk).filter(username=username).exists():
+            messages.error(request, 'Username taken. Please try another.')
+            return render(request, 'update_adminn.html', {
+                'bb1': admin_reg,
+                'um': admin_user
+            })
+
+        # ------------------ UPDATE USER MODEL ------------------
+        admin_user.username = username
+        admin_user.email = email
+
+        if password:
+            admin_user.password = make_password(password)
+
+        admin_user.save()
+
+        # Re-login if password updated
+        if password:
+            user = auth.authenticate(username=username, password=password)
+            if user:
+                auth.login(request, user)
+
+        # ------------------ UPDATE REGISTRATION FIELDS ------------------
+        admin_reg.First_name = first_name
+        admin_reg.Email = email
+        admin_reg.Mobile_Number = mobile_number
+        admin_reg.address = address
+        admin_reg.gstin = gstin
+
+        if password:
+            admin_reg.Password = password     # Recommendation: remove from model
+
+        # ------------------ UPDATE IMAGE ------------------
+        if photo:
+            if admin_reg.Image:
+                admin_reg.Image.delete(save=False)
+            admin_reg.Image = photo
+
+        admin_reg.save()
+
+        # Update session
+        request.session['logg'] = admin_reg.id
+
+        messages.success(request, 'Profile Updated Successfully!')
+
+        return redirect('login')  # change this to your profile page view name
+
+    # ------------------ GET REQUEST ------------------
+    return render(request, 'update_adminn.html', {
+        'bb1': admin_reg,
+        'um': admin_user
+    })
+
+
+
+def logout(request):
+    del request.session['logg']
+    auth.logout(request)
+    if 'logg' in request.session:
+        del request.session['logg']
+        return redirect('login')
+    return redirect('login')
+
+
+def adminn_details(request):
+
+    gtt = Registration.objects.filter(User_role = 'admin')
+    return render(request, "adminn_details.html",{'bok':bok,'gtt':gtt,})
+
+
+
+from django.shortcuts import render
+from .models import Registration
+from django.utils.timezone import now
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from datetime import timedelta
+
+from .decorators import logged_inn4
+
+@login_required
+@logged_inn4
+
+def employee_home(request):
+    # ✅ Get the logged-in Registration record
+    bok = get_object_or_404(Registration, id=request.session.get('logg'))
+
+    employee_user = bok.user  # Related Django User instance
+    has_new_orders = Order.objects.filter(created_by=employee_user, is_new=True).exists()
+    # ✅ Get all staff/employees under this Registration
+    employees_queryset = StaffProfile.objects.filter(registration=bok)
+
+    # ✅ Counts (linked to this Registration)
+    total_employees = employees_queryset.count()
+    total_users = 1  # Only the logged-in registration owner
+
+    # ✅ Use bok.user for all models linked via `created_by = models.ForeignKey(User, ...)`
+    total_categories = Category.objects.filter(created_by=employee_user).count()
+    total_products = Product.objects.filter(created_by=employee_user).count()
+
+    # ✅ GST settings (linked by User)
+    gst_setting = GSTSetting.objects.filter(user=employee_user).first()
+    gst_status = gst_setting.is_enabled if gst_setting else False
+    gst_percentage = gst_setting.gst_percentage if gst_setting else 0
+
+    # ✅ Date filters
+    today = timezone.localdate()
+    start_week = today - timedelta(days=today.weekday())
+    start_month = today.replace(day=1)
+
+    selected_filter = request.GET.get('filter', 'today')
+    start_date = request.GET.get('start', '')
+    end_date = request.GET.get('end', '')
+
+    # ✅ Orders created by this Registration's user
+    orders_queryset = Order.objects.filter(created_by=employee_user)
+
+    # ✅ Apply time-based filters
+    if selected_filter == 'today':
+        orders_queryset = orders_queryset.filter(created_at__date=today)
+    elif selected_filter == 'week':
+        orders_queryset = orders_queryset.filter(created_at__date__gte=start_week)
+    elif selected_filter == 'month':
+        orders_queryset = orders_queryset.filter(created_at__date__gte=start_month)
+    elif selected_filter == 'custom' and start_date and end_date:
+        orders_queryset = orders_queryset.filter(
+            created_at__date__gte=start_date,
+            created_at__date__lte=end_date
+        )
+
+    # ✅ Order statistics
+    todays_orders_count = orders_queryset.filter(created_at__date=today).count()
+    weekly_orders_count = orders_queryset.filter(created_at__date__gte=start_week).count()
+    monthly_orders_count = orders_queryset.filter(created_at__date__gte=start_month).count()
+    filtered_orders_count = orders_queryset.count()
+
+    # ✅ Context for template
+    context = {
+        'employee': bok,
+        'employees_queryset': employees_queryset,
+        'total_employees': total_employees,
+        'total_users': total_users,
+        'total_categories': total_categories,
+        'total_products': total_products,
+        'gst_status': gst_status,
+        'gst_percentage': gst_percentage,
+        'todays_orders_count': todays_orders_count,
+        'weekly_orders_count': weekly_orders_count,
+        'monthly_orders_count': monthly_orders_count,
+        'filtered_orders_count': filtered_orders_count,
+        'selected_filter': selected_filter,
+        'start_date': start_date,
+        'end_date': end_date,
+        "has_new_orders":has_new_orders,
+        'filtered_orders': orders_queryset.order_by('-created_at'),
+        'bok': bok,
+    }
+
+    return render(request, 'employee_home.html', context)
+
+
+from django.shortcuts import render
+from .models import Registration
+
+def employeess(request):
+    bok = Registration.objects.get(id=request.session['logg'])
+    all_users = Registration.objects.filter(User_role='employee')
+    return render(request, "employees.html", {'all_users': all_users,'bok':bok})
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.core.files.storage import FileSystemStorage
+from django.utils.datastructures import MultiValueDictKeyError
+from django.contrib.auth.models import User
+from datetime import datetime
+from .models import Registration
+from django.contrib import messages
+from django.contrib.auth.models import User
+from django.shortcuts import render, redirect
+from django.utils import timezone
+from .models import Registration
+
+
+def register_employee(request):
+
+    # Logged-in admin details
+    bok = Registration.objects.get(id=request.session.get('logg'))
+
+    if request.method == 'POST':
+
+        # ------------ Get form data ------------
+        first_name = request.POST.get('first_name')
+        mobile_number = request.POST.get('mobile_number')
+        email = request.POST.get('email')
+        psw = request.POST.get('psw')
+        user_name = request.POST.get('user_name')
+        employee_role = request.POST.get('employee')
+        address = request.POST.get('address')
+        gstin = request.POST.get('gstin')
+        photo = request.FILES.get('photo')
+
+        registration_date = timezone.now().date()
+
+        # ------------ Validations ------------
+
+        if Registration.objects.filter(Email=email).exists():
+            messages.error(request, 'Employee already registered')
+            return render(request, 'register_employee.html', {'bok': bok})
+
+        if User.objects.filter(username=user_name).exists():
+            messages.error(request, 'Username taken. Please try another')
+            return render(request, 'register_employee.html', {'bok': bok})
+
+        # ------------ Create User ------------
+        user = User.objects.create_user(username=user_name, email=email, password=psw)
+
+        # ------------ Create Registration Entry ------------
+        registration = Registration(
+            First_name=first_name,
+            Email=email,
+            Password=psw,      # (Recommendation: remove from model)
+            Mobile_Number=mobile_number,
+            Registration_date=registration_date,
+            User_role=employee_role,
+            address=address,
+            gstin=gstin,
+            user=user,
+        )
+
+        # Save image if uploaded
+        if photo:
+            registration.Image = photo
+
+        registration.save()
+
+        messages.success(request, 'Employee registered successfully!')
+        return redirect('register_employee')
+
+    return render(request, 'register_employee.html', {'bok': bok})
+
+
+from django.contrib import messages, auth
+from django.contrib.auth.hashers import make_password
+from django.shortcuts import render, get_object_or_404
+from .models import Registration
+from django.contrib.auth.models import User
+
+
+def update_employee(request):
+    user_id = request.session.get('logg')
+    has_new_orders = Order.objects.filter(is_new=True).exists()
+
+
+    if not user_id:
+        messages.error(request, "Session expired. Please login again.")
+        return render(request, "login.html")
+
+    bok = get_object_or_404(Registration, id=user_id)
+    um = get_object_or_404(User, email=bok.Email)
+
+    if request.method == 'POST':
+
+        # Fetch form values
+        f_name = request.POST.get('first_name')
+        email = request.POST.get('email')
+        psw = request.POST.get('psw')
+        user_name = request.POST.get('user_name')
+        gstin = request.POST.get('gstin')
+        address = request.POST.get('address')
+
+        # Check username already taken
+        if User.objects.exclude(id=um.id).filter(username=user_name).exists():
+            messages.error(request, "Username already taken. Try another.")
+            return render(request, 'update_employee.html', {'bok': bok, 'user': um})
+
+        # Update User model
+        um.username = user_name
+        um.email = email
+        um.password = make_password(psw)
+        um.save()
+
+        # Re-login user after password change
+        user = auth.authenticate(username=user_name, password=psw)
+        if user:
+            auth.login(request, user)
+
+        # Update Registration model
+        bok.First_name = f_name
+        bok.Email = email
+        bok.Password = psw
+        bok.gstin = gstin
+        bok.address = address
+        bok.user = um
+        bok.save()
+
+        messages.success(request, "Your profile has been updated successfully.")
+        return render(request, "login.html")
+
+    return render(request, 'update_employee.html', {'bok': bok, 'user': um,'has_new_orders':has_new_orders,})
+
+
+
+
+def del_employee(request, id):
+    bb1 = Registration.objects.get(id = id)
+    User.objects.get(email = bb1.Email).delete()
+    messages.success(request, 'Removed Staff Successfully')
+    return redirect('employeess')
+
+from django.core.files.storage import FileSystemStorage
+from django.contrib.auth.models import User
+from django.contrib import messages
+from django.shortcuts import render, redirect
+from datetime import datetime
+from django.utils import timezone
+from django.core.files.storage import FileSystemStorage
+from django.contrib.auth.models import User
+from django.contrib import messages
+from django.shortcuts import render, redirect
+from .models import Registration
+from django.contrib.auth.models import User
+from django.core.files.storage import FileSystemStorage
+from django.contrib import messages
+from django.shortcuts import render, redirect
+from .models import StaffProfile
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.core.files.storage import FileSystemStorage
+from .models import StaffProfile
+from django.contrib.auth.models import User
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages, auth
+from django.core.files.storage import FileSystemStorage
+from django.contrib.auth.hashers import make_password
+from .models import StaffProfile, Registration
+from django.contrib.auth.models import User
+
+@login_required
+def staff_list(request):
+    """List all staff linked to the logged-in user"""
+    # Get the logged-in user's Registration
+    bok = Registration.objects.get(user=request.user)
+    has_new_orders = Order.objects.filter(is_new=True).exists()
+
+
+    # Get all staff linked to this registration
+    staff_members = StaffProfile.objects.filter(registration=bok)
+
+    return render(request, 'staff_list.html', {'staff_members': staff_members, 'bok': bok,'has_new_orders':has_new_orders,})
+
+
+
+
+from django.contrib.auth.decorators import login_required
+
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from .models import Registration
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from .models import StaffProfile
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from .models import StaffProfile, Registration
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from .models import StaffProfile, Registration
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from .models import StaffProfile, Registration
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from .models import StaffProfile, Registration
+
+
+
+
+
+
+
+def home(request):
+    categories = Category.objects.all()
+    items = Product.objects.all()[:8]  # Show top 8 items
+    return render(request, 'home.html', {
+        'categories': categories,
+        'items': items
+    })
+
+
+
+
+def product(request):
+
+    return render(request, 'product.html')
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from .models import Category, Product
+
+# -------------------- CATEGORY CRUD --------------------
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from .models import Category, Product
+
+
+# -------------------- CATEGORY CRUD --------------------
+
+@login_required
+def category_list(request):
+    """List all categories created by the current user."""
+    bok = Registration.objects.get(id=request.session['logg'])
+    categories = Category.objects.filter(created_by=request.user)
+    has_new_orders = Order.objects.filter(is_new=True).exists()
+    return render(request, 'category_list.html', {'categories': categories,'bok':bok,'has_new_orders':has_new_orders,})
+
+
+@login_required
+def category_add(request):
+    bok = Registration.objects.get(id=request.session['logg'])
+    has_new_orders = Order.objects.filter( is_new=True).exists()
+
+
+    """Add a new category."""
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        image = request.FILES.get('image')
+        is_available = bool(request.POST.get('is_available'))  # New field
+
+        Category.objects.create(
+            name=name,
+            image=image,
+            is_available=is_available,
+            created_by=request.user
+        )
+        messages.success(request, 'Category added successfully!')
+        return redirect('category_list')
+
+    return render(request, 'category_form.html',{'bok':bok,'has_new_orders':has_new_orders,})
+
+
+@login_required
+def category_edit(request, pk):
+    bok = Registration.objects.get(id=request.session['logg'])
+    """Edit an existing category."""
+    category = get_object_or_404(Category, pk=pk, created_by=request.user)
+    has_new_orders = Order.objects.filter( is_new=True).exists()
+
+    if request.method == 'POST':
+        category.name = request.POST.get('name')
+        if request.FILES.get('image'):
+            category.image = request.FILES['image']
+        category.is_available = bool(request.POST.get('is_available'))
+        category.save()
+
+        messages.success(request, 'Category updated successfully!')
+        return redirect('category_list')
+
+    return render(request, 'category_form.html', {'category': category,'bok':bok})
+
+
+@login_required
+def category_delete(request, pk):
+    """Delete a category."""
+    category = get_object_or_404(Category, pk=pk, created_by=request.user)
+    category.delete()
+    messages.warning(request, 'Category deleted!')
+    return redirect('category_list')
+
+
+# -------------------- PRODUCT CRUD --------------------
+from django.shortcuts import render
+from .models import Product, Category, Registration
+from django.db.models import Q
+@login_required
+
+
+def product_list(request):
+    # Get the logged-in user object
+    bok = Registration.objects.get(id=request.session.get('logg'))
+    has_new_orders = Order.objects.filter( is_new=True).exists()
+
+    # Get all categories created by the user
+    categories = Category.objects.filter(created_by=request.user)
+
+    # Get filter parameters from GET request
+    category_id = request.GET.get('category')
+    search_query = request.GET.get('search', '').strip()
+
+    # Base queryset: products created by the user
+    products = Product.objects.filter(created_by=request.user)
+
+    # Filter by category if selected
+    if category_id:
+        products = products.filter(category_id=category_id)
+
+    # Filter by search query if provided (search in name or description)
+    if search_query:
+        products = products.filter(Q(name__icontains=search_query) | Q(description__icontains=search_query))
+
+    context = {
+        'products': products,
+        'categories': categories,
+        'selected_category': int(category_id) if category_id else None,
+        'bok': bok,
+        'search_query': search_query,
+        'has_new_orders':has_new_orders,
+    }
+
+    return render(request, 'product_list.html', context)
+
+
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from .models import Product, Category, Registration
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from .models import Product, Category, Registration
+
+
+@login_required
+def product_add(request):
+    """Add a new product to the menu."""
+    try:
+        bok = Registration.objects.get(id=request.session['logg'])
+    except Registration.DoesNotExist:
+        messages.error(request, "User not found in session.")
+        return redirect('login')
+
+    categories = Category.objects.filter(created_by=request.user)
+    has_new_orders = Order.objects.filter( is_new=True).exists()
+
+    if request.method == 'POST':
+        # Extract data from POST request
+        name = request.POST.get('name')
+        price = request.POST.get('price')
+        stock = request.POST.get('stock') or None
+        description = request.POST.get('description')
+        category_id = request.POST.get('category')
+        image = request.FILES.get('image')
+        is_available = bool(request.POST.get('is_available'))
+
+        # Validate required fields
+        if not name or not price or not category_id:
+            messages.error(request, "Please fill all required fields.")
+            return redirect('product_add')
+
+        # Convert to numeric types safely
+        try:
+            price_value = float(price)
+            stock_value = int(stock) if stock else 0
+        except ValueError:
+            messages.error(request, "Invalid number format in price or stock.")
+            return redirect('product_add')
+
+        # Create product
+        Product.objects.create(
+            name=name,
+            price=price_value,
+            stock=stock_value,
+            description=description,
+            category_id=category_id,
+            image=image,
+            is_available=is_available,
+            created_by=request.user
+        )
+
+        messages.success(request, "✅ Product added successfully!")
+        return redirect('product_list')
+
+    return render(request, 'product_form.html', {
+        'categories': categories,
+        'bok': bok,
+        'has_new_orders':has_new_orders,
+    })
+@login_required
+def product_edit(request, pk):
+    """Edit an existing product."""
+    try:
+        bok = Registration.objects.get(id=request.session['logg'])
+    except Registration.DoesNotExist:
+        messages.error(request, "User not found in session.")
+        return redirect('login')
+
+    product = get_object_or_404(Product, pk=pk, created_by=request.user)
+    categories = Category.objects.filter(created_by=request.user)
+
+    if request.method == 'POST':
+        # Extract and validate data
+        name = request.POST.get('name')
+        price = request.POST.get('price')
+        stock = request.POST.get('stock') or None
+        description = request.POST.get('description')
+        category_id = request.POST.get('category')
+        is_available = bool(request.POST.get('is_available'))
+
+        if not name or not price or not category_id:
+            messages.error(request, "Please fill all required fields.")
+            return redirect('product_edit', pk=pk)
+
+        # Update product
+        try:
+            product.name = name
+            product.price = float(price)
+            product.stock = int(stock) if stock else 0
+        except ValueError:
+            messages.error(request, "Invalid number format in price or stock.")
+            return redirect('product_edit', pk=pk)
+
+        product.description = description
+        product.category_id = category_id
+        product.is_available = is_available
+
+        if request.FILES.get('image'):
+            product.image = request.FILES['image']
+
+        product.save()
+        messages.success(request, "✅ Product updated successfully!")
+        return redirect('product_list')
+
+    return render(request, 'product_form.html', {
+        'product': product,
+        'categories': categories,
+        'bok': bok
+    })
+
+
+@login_required
+def product_delete(request, pk):
+    """Delete a product."""
+    product = get_object_or_404(Product, pk=pk, created_by=request.user)
+    product.delete()
+    messages.warning(request, "Product deleted!")
+    return redirect('product_list')
+
+
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from .decorators import logged_inn4  # your custom decorator
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+
+from .models import Registration  # Assuming you use this for logged-in user info
+
+
+
+
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from .models import  Category, Product, Registration
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+
+import json
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.contrib import messages
+
+import json
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from decimal import Decimal
+import json
+
+
+# -----------------------------
+# POS Page View
+# -----------------------------
+import json
+from decimal import Decimal
+from django.shortcuts import render
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from .models import  Category, Product, GSTSetting
+# -----------------------------
+# POS View
+# -----------------------------
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from decimal import Decimal
+import json
+
+from decimal import Decimal
+import json
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.utils import timezone
+
+
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
+import json
+
+
+from decimal import Decimal
+import json
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+
+
+
+import json
+from decimal import Decimal
+from django.http import JsonResponse
+from django.shortcuts import render, get_object_or_404
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
+
+
+
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.utils import timezone
+from decimal import Decimal
+import json
+
+
+
+import json
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
+
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from decimal import Decimal
+import json
+
+from decimal import Decimal
+import json
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+
+
+@login_required
+def pos_view(request):
+    # Fetch logged-in registration
+    bok = get_object_or_404(Registration, id=request.session.get("logg"))
+    user = request.user
+    has_new_orders = Order.objects.filter(created_by=user, is_new=True).exists()
+    # Categories & Products
+    categories = Category.objects.filter(created_by=user)
+    products = Product.objects.filter(created_by=user)
+
+    # Filter by category
+    selected_category = request.GET.get("category")
+    if selected_category:
+        products = products.filter(category_id=selected_category)
+
+    # GST settings
+    gst_setting = GSTSetting.objects.first()
+
+    # ---------------------------
+    # 🔹 Load Order for EDIT
+    # ---------------------------
+    order_id = request.GET.get("order_id")
+    order = None
+    order_items = []
+    order_data = {}
+
+    if order_id:
+        order = Order.objects.filter(id=order_id, created_by=user).first()
+
+        if order:
+            # Load order items
+            order_items = [
+                {
+                    "id": item.product.id,
+                    "name": item.product.name,
+                    "qty": item.quantity,
+                    "price": float(item.price),
+                    "total": float(item.quantity * item.price)
+                }
+                for item in order.items.all()
+            ]
+
+            # Send all amounts to frontend (Fixes missing values)
+            order_data = {
+                "discount": float(order.discount),
+                "service_charge": float(order.service_charge),
+                "round_off": float(order.round_off),
+                "received_amount": float(order.received_amount),
+                "credit_amount": float(order.credit_amount),
+                "net_amount": float(order.net_amount),
+                "gross_amount": float(order.gross_amount),
+                "sgst_amount": float(order.sgst_amount),
+                "cgst_amount": float(order.cgst_amount),
+                "gst_enabled": order.gst_enabled,
+                "payment_method": order.method,
+                "upi_app": order.upi_app,
+            }
+
+    context = {
+        "bok": bok,
+        "categories": categories,
+        "products": products,
+        "gst_setting": gst_setting,
+        "selected_category": int(selected_category) if selected_category else None,
+
+        # Edit mode data
+        "order_id": order_id,
+        "order_items": order_items,
+        "order_data": order_data,
+        "has_new_orders":has_new_orders,
+    }
+
+    return render(request, "pos_view.html", context)
+
+import json
+from django.views.decorators.csrf import csrf_exempt
+from decimal import Decimal, ROUND_HALF_UP
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+
+from django.utils import timezone
+from decimal import Decimal, ROUND_HALF_UP
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.db.models import Max
+import json
+
+
+from decimal import Decimal, ROUND_HALF_UP
+import json
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.shortcuts import get_object_or_404
+from django.db.models import Max
+from django.utils import timezone
+
+@csrf_exempt
+def submit_order(request):
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Invalid request method"})
+
+    try:
+        user = request.user
+        data = json.loads(request.body)
+
+        order_id = data.get("order_id")
+        if order_id:
+            # Fetch existing order for editing
+            order = get_object_or_404(Order, id=order_id, created_by=user)
+        else:
+            # Create new order
+            order = Order(created_by=user)
+
+            # ----- Assign daily token number -----
+            today = timezone.now().date()
+            last_token = Order.objects.filter(
+                created_by=user,
+                created_at__date=today
+            ).aggregate(max_token=Max('token_no'))['max_token'] or 0
+            order.token_no = last_token + 1
+
+        # ----- Cart and financial data -----
+        cart_items = data.get("cart", [])
+        gst_enabled = data.get("gst_enabled", False)
+        payment_method = data.get("payment_method")
+        upi_app = data.get("upi_app")
+
+        discount = Decimal(str(data.get("discount", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        service_charge = Decimal(str(data.get("service_charge", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        round_off = Decimal(str(data.get("round_off", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        received_amount = Decimal(str(data.get("partial_amount", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        # ----- GST -----
+        gst_setting = GSTSetting.objects.first()
+        gst_percentage = Decimal(str(gst_setting.gst_percentage)) if gst_setting and gst_setting.is_enabled and gst_enabled else Decimal("0.00")
+
+        # ----- Calculate gross and net amounts -----
+        gross_amount = Decimal("0.00")
+        products_in_cart = {}
+        for item in cart_items:
+            prod_id = int(item['id'])
+            qty = int(item['qty'])
+            price = Decimal(str(item['price']))
+            product = Product.objects.filter(id=prod_id, created_by=user).first()
+            if not product:
+                continue
+            products_in_cart[prod_id] = {'product': product, 'qty': qty, 'price': price}
+            gross_amount += qty * price
+
+        gst_amount = (gross_amount * gst_percentage / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        sgst_amount = cgst_amount = (gst_amount / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        net_amount = (gross_amount - discount + service_charge + gst_amount + round_off).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        received_amount = min(received_amount, net_amount)
+        pending_amount = (net_amount - received_amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        # ----- Update order fields -----
+        order.gst_enabled = gst_enabled
+        order.method = payment_method
+        order.upi_app = upi_app.upper() if upi_app else None
+        order.discount = discount
+        order.service_charge = service_charge
+        order.round_off = round_off
+        order.gross_amount = gross_amount
+        order.sgst_amount = sgst_amount
+        order.cgst_amount = cgst_amount
+        order.net_amount = net_amount
+        order.total_amount = net_amount
+        order.received_amount = received_amount
+        order.credit_amount = pending_amount
+        order.pending_amount = pending_amount
+        order.save()
+
+        # ----- Update Order Items -----
+        existing_items = {item.product.id: item for item in order.items.all()}
+        for prod_id, data_item in products_in_cart.items():
+            if prod_id in existing_items:
+                item_obj = existing_items[prod_id]
+                item_obj.quantity = data_item['qty']
+                item_obj.price = data_item['price']
+                item_obj.save()
+                del existing_items[prod_id]
+            else:
+                OrderItem.objects.create(
+                    order=order,
+                    product=data_item['product'],
+                    quantity=data_item['qty'],
+                    price=data_item['price']
+                )
+        # Delete removed items
+        for leftover_item in existing_items.values():
+            leftover_item.delete()
+
+        # ----- Update Daily Balance -----
+        balance = DailyBalance.get_or_create_for_date(user=user, target_date=timezone.now().date())
+        balance.recalc_closing_balance()
+
+        # ----- Return response with token -----
+        return JsonResponse({
+            "success": True,
+            "order_id": order.id,
+            "token_no": order.token_no
+        })
+
+    except Exception as e:
+        return JsonResponse({"success": False, "error": str(e)})
+from django.views.decorators.csrf import csrf_exempt
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404
+from django.http import JsonResponse
+from decimal import Decimal, ROUND_HALF_UP
+from django.utils import timezone
+import json
+
+@csrf_exempt
+@login_required
+def edit_order(request):
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Invalid request method"})
+
+    try:
+        user = request.user
+        data = json.loads(request.body)
+
+        order_id = data.get("order_id")
+        order = get_object_or_404(Order, id=order_id, created_by=user)
+
+        # ----- Cart and financial data -----
+        cart_items = data.get("cart", [])
+        gst_enabled = data.get("gst_enabled", False)
+        payment_method = data.get("payment_method")
+        upi_app = data.get("upi_app")
+
+        discount = Decimal(str(data.get("discount", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        service_charge = Decimal(str(data.get("service_charge", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        round_off = Decimal(str(data.get("round_off", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        received_amount = Decimal(str(data.get("partial_amount", "0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        # ----- GST calculation -----
+        gst_setting = GSTSetting.objects.first()
+        gst_percentage = Decimal(str(gst_setting.gst_percentage)) if gst_setting and gst_setting.is_enabled and gst_enabled else Decimal("0.00")
+
+        # ----- Calculate gross and net amounts -----
+        gross_amount = Decimal("0.00")
+        products_in_cart = {}
+        for item in cart_items:
+            prod_id = int(item['id'])
+            qty = int(item['qty'])
+            price = Decimal(str(item['price']))
+            product = Product.objects.filter(id=prod_id, created_by=user).first()
+            if not product:
+                continue
+            products_in_cart[prod_id] = {'product': product, 'qty': qty, 'price': price}
+            gross_amount += qty * price
+
+        gst_amount = (gross_amount * gst_percentage / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        sgst_amount = cgst_amount = (gst_amount / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        net_amount = (gross_amount - discount + service_charge + gst_amount + round_off).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        received_amount = min(received_amount, net_amount)
+        pending_amount = (net_amount - received_amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        # ----- Update order fields -----
+        order.gst_enabled = gst_enabled
+        order.method = payment_method
+        order.upi_app = upi_app.upper() if upi_app else None
+        order.discount = discount
+        order.service_charge = service_charge
+        order.round_off = round_off
+        order.gross_amount = gross_amount
+        order.sgst_amount = sgst_amount
+        order.cgst_amount = cgst_amount
+        order.net_amount = net_amount
+        order.total_amount = net_amount
+        order.received_amount = received_amount
+        order.credit_amount = pending_amount
+        order.pending_amount = pending_amount
+        order.save()
+
+        # ----- Update Order Items -----
+        existing_items = {item.product.id: item for item in order.items.all()}
+        for prod_id, data_item in products_in_cart.items():
+            if prod_id in existing_items:
+                item_obj = existing_items[prod_id]
+                item_obj.quantity = data_item['qty']
+                item_obj.price = data_item['price']
+                item_obj.save()
+                del existing_items[prod_id]
+            else:
+                OrderItem.objects.create(
+                    order=order,
+                    product=data_item['product'],
+                    quantity=data_item['qty'],
+                    price=data_item['price']
+                )
+        # Delete removed items
+        for leftover_item in existing_items.values():
+            leftover_item.delete()
+
+        # ----- Update Daily Balance -----
+        balance = DailyBalance.get_or_create_for_date(user=user, target_date=timezone.now().date())
+        balance.recalc_closing_balance()
+
+        return JsonResponse({
+            "success": True,
+            "order_id": order.id,
+            "message": "Order updated successfully"
+        })
+
+    except Exception as e:
+        return JsonResponse({"success": False, "error": str(e)})
+
+
+
+
+from decimal import Decimal, ROUND_HALF_UP
+from PIL import Image, ImageDraw, ImageFont, ImageWin
+import win32print, win32ui
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from decimal import Decimal, ROUND_HALF_UP
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from PIL import Image, ImageDraw, ImageFont, ImageWin
+import win32print, win32ui
+
+from textwrap import wrap
+
+@login_required
+def print_bill(request, order_id):
+    try:
+        # -----------------------------
+        # 1️⃣ Fetch user and order info
+        # -----------------------------
+        user = Registration.objects.get(id=request.session.get('logg'))
+        order = get_object_or_404(Order.objects.prefetch_related('items__product'), id=order_id)
+
+        gst_setting = GSTSetting.objects.first()
+        gst_enabled = bool(gst_setting and gst_setting.is_enabled and order.gst_enabled)
+        gst_percentage = Decimal(str(gst_setting.gst_percentage)) if gst_setting else Decimal("0.00")
+
+        subtotal = order.gross_amount or Decimal("0.00")
+        gst_amount = (subtotal * gst_percentage / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if gst_enabled else Decimal("0.00")
+        grand_total = (
+            subtotal + gst_amount
+            + (order.service_charge or Decimal("0.00"))
+            - (order.discount or Decimal("0.00"))
+            + (order.round_off or Decimal("0.00"))
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        # -----------------------------
+        # 2️⃣ Create image for thermal printing
+        # -----------------------------
+        width, height = 576, 3000
+        image = Image.new("L", (width, height), 255)
+        draw = ImageDraw.Draw(image)
+        font = ImageFont.truetype("cour.ttf", 28)
+        y = 20
+        line_height = 40
+        max_text_width = width - 20  # margin
+
+        # -----------------------------
+        # Add logo (centered)
+        # -----------------------------
+        try:
+            logo = Image.open("static/logo.png").convert("L")
+            max_logo_width = 150
+            logo_width = min(max_logo_width, logo.width)
+            logo = logo.resize((logo_width, int(logo.height * logo_width / logo.width)))
+            image.paste(logo, ((width - logo.width) // 2, y))
+            y += logo.height + 10
+        except:
+            pass
+
+        # -----------------------------
+        # Helper functions
+        # -----------------------------
+        def draw_line(text, y_offset=None):
+            nonlocal y
+            y_offset = y_offset or line_height
+
+            # Wrap text to fit width
+            lines = []
+            if font.getbbox(text)[2] > max_text_width:
+                avg_char_width = font.getbbox("M")[2]
+                max_chars = max_text_width // avg_char_width
+                lines = wrap(text, width=max_chars)
+            else:
+                lines = [text]
+
+            for line in lines:
+                text_width = font.getbbox(line)[2] - font.getbbox(line)[0]
+                x = max(0, (width - text_width) // 2)
+                draw.text((x, y), line, font=font, fill=0)
+                y += y_offset
+
+        def draw_item(name, qty, price):
+            text = f"{name} x{qty} ₹{price:.2f}"
+            # Wrap product name if too long
+            avg_char_width = font.getbbox("M")[2]
+            max_chars = (max_text_width - font.getbbox(f" x{qty} ₹{price:.2f}")[2]) // avg_char_width
+            lines = wrap(name, width=max_chars)
+            for i, line_name in enumerate(lines):
+                if i == len(lines) - 1:
+                    # Last line, add qty and price
+                    line_text = f"{line_name} x{qty} ₹{price:.2f}"
+                else:
+                    line_text = line_name
+                draw_line(line_text)
+
+        def draw_total(label, amount):
+            draw_line(f"{label} : ₹{amount:.2f}")
+
+        # -----------------------------
+        # Header & Items
+        # -----------------------------
+        draw_line("Town Canteen")
+        draw_line(user.address)
+        draw_line(f"MOB: {user.Mobile_Number}")
+        draw_line(f"GSTIN: {user.gstin}")
+        draw_line("-" * 32)
+        draw_line(f"Bill No: {order.id}  Token: {order.token_no}")
+        draw_line(f"Date: {order.created_at.strftime('%d-%m-%Y %H:%M')}")
+        draw_line("-" * 32)
+
+        for item in order.items.all():
+            draw_item(item.product.name, item.quantity, item.price)
+        draw_line("-" * 32)
+
+        draw_total("Subtotal", subtotal)
+        if gst_enabled:
+            draw_total(f"GST ({gst_percentage:.2f}%)", gst_amount)
+        if order.discount:
+            draw_total("Discount", -order.discount)
+        if order.service_charge:
+            draw_total("Service Charge", order.service_charge)
+        if order.round_off:
+            draw_total("Round Off", order.round_off)
+        draw_total("Grand Total", grand_total)
+        draw_line("-" * 32)
+        draw_line("Thank You! Visit Again!")
+
+        # -----------------------------
+        # QR code (centered)
+        # -----------------------------
+        try:
+            qr = Image.open("static/payment_qr.png").convert("L")
+            qr_size = 120
+            qr = qr.resize((qr_size, qr_size))
+            image.paste(qr, ((width - qr.width) // 2, y))
+            y += qr.height + 10
+            draw_line("Scan to Pay")
+        except:
+            pass
+
+        # -----------------------------
+        # Crop image to content
+        # -----------------------------
+        image = image.crop((0, 0, width, y))
+
+        # -----------------------------
+        # 3️⃣ Silent direct print
+        # -----------------------------
+        printer_name = "TVS-E RP 3230"
+        hprinter = win32print.OpenPrinter(printer_name)
+        try:
+            hDC = win32ui.CreateDC()
+            hDC.CreatePrinterDC(printer_name)
+            hDC.StartDoc("Bill")
+            hDC.StartPage()
+            dib = ImageWin.Dib(image)
+            dib.draw(hDC.GetHandleOutput(), (0, 0, image.width, image.height))
+            hDC.EndPage()
+            hDC.EndDoc()
+            hDC.DeleteDC()
+        finally:
+            win32print.ClosePrinter(hprinter)
+
+        # -----------------------------
+        # 4️⃣ Redirect & reset POS page
+        # -----------------------------
+        return redirect("pos_view")
+
+    except Exception as e:
+        print("Bill printing error:", e)
+        return redirect("pos_view")
+
+
+
+
+
+from django.shortcuts import render
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from decimal import Decimal
+
+from django.contrib.auth.models import User
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+
+
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.contrib.auth.models import User
+
+@login_required
+def all_users_page(request):
+    users = Registration.objects.all()
+    return render(request, 'all_users.html', {'users': users})
+
+
+@login_required
+def user_daily_balances(request, user_id):
+    user = get_object_or_404(User, pk=user_id)
+    balances = DailyBalance.objects.filter(user=user).order_by('-date')
+    
+    return render(request, 'user_balances.html', {
+        'user': user,
+        'balances': balances
+    })
+
+
+@login_required
+def edit_balance(request, balance_id):
+    """
+    Edit a balance dynamically via AJAX.
+    """
+    balance = get_object_or_404(DailyBalance, pk=balance_id)
+    
+    if request.method == "POST":
+        # Update fields
+        balance.date = request.POST.get('date')
+        balance.opening_balance = request.POST.get('opening_balance')
+        balance.closing_balance = request.POST.get('closing_balance')
+        balance.is_closed = request.POST.get('is_closed') == 'true'
+        balance.save()
+        
+        # Return JSON to update dynamically
+        return JsonResponse({
+            'id': balance.id,
+            'date': str(balance.date),
+            'opening_balance': str(balance.opening_balance),
+            'closing_balance': str(balance.closing_balance),
+            'is_closed': balance.is_closed
+        })
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
+
+
+@login_required
+def delete_balance(request, balance_id):
+    """
+    Delete a balance dynamically via AJAX.
+    """
+    balance = get_object_or_404(DailyBalance, pk=balance_id)
+    
+    if request.method == "POST":
+        balance.delete()
+        return JsonResponse({'id': balance_id})
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, get_object_or_404
+
+# @login_required
+# def all_orders_page(request):
+
+#     users = Registration.objects.all()
+#     return render(request, 'all_orders.html', {'users': users})
+# @login_required
+# def user_orders_page(request, reg_id):
+#     registration = get_object_or_404(Registration, pk=reg_id)
+
+
+#     staff_usernames = StaffProfile.objects.filter(registration=registration).values_list('username', flat=True)
+#     usernames_to_include = list(staff_usernames)
+#     if registration.user:
+#         usernames_to_include.append(registration.user.username)
+
+#     orders = Order.objects.filter(created_by__username__in=usernames_to_include).order_by('-created_at')
+
+#     return render(request, 'order_details.html', {'registration': registration, 'orders': orders})
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Sum
+from datetime import datetime, timedelta
+
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Sum
+from datetime import datetime, timedelta
+
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Sum
+
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Sum, Q
+from datetime import datetime, timedelta
+
+@login_required
+def all_orders_page(request):
+    orders = Order.objects.all().order_by('-created_at')
+
+    # --- Search ---
+    search_query = request.GET.get('search', '').strip()
+    if search_query:
+        if search_query.isdigit():
+            # numeric search -> treat as order id
+            orders = orders.filter(id=int(search_query))
+        else:
+            # fallback: try matching on user name / staff name / token etc.
+            # adjust fields to your real ones if different
+            orders = orders.filter(
+                Q(created_by__username__icontains=search_query) |
+                Q(staff__registration__First_name__icontains=search_query) |
+                Q(token_no__icontains=search_query)
+            )
+
+    # --- PAYMENT MODE FILTER ---
+    # Accept either values that match DB or common lowercase values from the template.
+    method = request.GET.get('method', '').strip()
+    if method:
+        method_map = {
+            'cash': 'CASH',
+            'card': 'CARD',
+            'upi': 'UPI',
+            # accept DB values too
+            'CASH': 'CASH',
+            'CARD': 'CARD',
+            'UPI': 'UPI',
+        }
+        mapped_method = method_map.get(method.lower(), method.upper())
+        orders = orders.filter(method=mapped_method)
+
+    # --- UPI APP FILTER ---
+    upi_app = request.GET.get('upi_app', '').strip()
+    if upi_app:
+        upi_map = {
+            'phonepe': 'PHONEPE',
+            'paytm': 'PAYTM',
+            'gpay': 'GPAY',
+            # accept DB values too
+            'PHONEPE': 'PHONEPE',
+            'PAYTM': 'PAYTM',
+            'GPAY': 'GPAY',
+        }
+        mapped_upi = upi_map.get(upi_app.lower(), upi_app.upper())
+        orders = orders.filter(upi_app=mapped_upi)
+
+    # --- Date filters ---
+    date_filter = request.GET.get('date_filter', 'all')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+
+    today = datetime.today().date()
+
+    if date_filter == 'today':
+        orders = orders.filter(created_at__date=today)
+
+    elif date_filter == 'weekly':
+        week_start = today - timedelta(days=today.weekday())
+        orders = orders.filter(created_at__date__gte=week_start)
+
+    elif date_filter == 'monthly':
+        orders = orders.filter(created_at__year=today.year, created_at__month=today.month)
+
+    elif date_filter == 'yearly':
+        orders = orders.filter(created_at__year=today.year)
+
+    elif date_filter == 'custom':
+        if start_date and end_date:
+            orders = orders.filter(created_at__date__range=[start_date, end_date])
+
+    # --- Totals ---
+    totals = orders.aggregate(
+        total_gross=Sum('gross_amount'),
+        total_discount=Sum('discount'),
+        total_roundoff=Sum('round_off'),
+        total_service=Sum('service_charge'),
+        total_net=Sum('net_amount'),
+        total_received=Sum('received_amount'),
+        total_pending=Sum('pending_amount'),
+        total_credit=Sum('credit_amount'),
+        paid_amount_sum=Sum('amount'),        # sum of payment amount field
+        total_amount_sum=Sum('total_amount'), # sum of the total_amount model field (if you need it)
+    )
+
+    # --- Pagination ---
+    paginator = Paginator(orders, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'orders': page_obj,
+        'page_obj': page_obj,
+        'totals': totals,
+        'search': search_query,
+        'method': method,
+        'upi_app': upi_app,
+        'date_filter': date_filter,
+        'start_date': start_date,
+        'end_date': end_date,
+    }
+
+    return render(request, 'all_orders.html', context)
+
+@login_required
+def edit_order(request, order_id):
+    """
+    Edit an order dynamically via AJAX.
+    """
+    order = get_object_or_404(Order, pk=order_id)
+    
+    if request.method == "POST":
+        order.token_no = request.POST.get('token_no', order.token_no)
+        order.method = request.POST.get('method', order.method)
+        order.upi_app = request.POST.get('upi_app', order.upi_app)
+        order.amount = request.POST.get('amount', order.amount)
+        order.gross_amount = request.POST.get('gross_amount', order.gross_amount)
+        order.discount = request.POST.get('discount', order.discount)
+        order.round_off = request.POST.get('round_off', order.round_off)
+        order.service_charge = request.POST.get('service_charge', order.service_charge)
+        order.net_amount = request.POST.get('net_amount', order.net_amount)
+        order.received_amount = request.POST.get('received_amount', order.received_amount)
+        order.pending_amount = request.POST.get('pending_amount', order.pending_amount)
+        order.credit_amount = request.POST.get('credit_amount', order.credit_amount)
+        order.save()
+        
+        return JsonResponse({
+            'id': order.id,
+            'token_no': order.token_no,
+            'method': order.method,
+            'upi_app': order.upi_app,
+            'amount': str(order.amount),
+            'gross_amount': str(order.gross_amount),
+            'discount': str(order.discount),
+            'round_off': str(order.round_off),
+            'service_charge': str(order.service_charge),
+            'net_amount': str(order.net_amount),
+            'received_amount': str(order.received_amount),
+            'pending_amount': str(order.pending_amount),
+            'credit_amount': str(order.credit_amount),
+        })
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
+@login_required
+def delete_order(request, order_id):
+    """
+    Delete an order dynamically via AJAX.
+    """
+    order = get_object_or_404(Order, pk=order_id)
+    
+    if request.method == "POST":
+        order.delete()
+        return JsonResponse({'id': order_id})
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
+@login_required
+def edit_order_item(request, item_id):
+    item = get_object_or_404(OrderItem, pk=item_id)
+    
+    if request.method == "POST":
+        item.quantity = request.POST.get('quantity', item.quantity)
+        item.price = request.POST.get('price', item.price)
+        item.save()
+        
+        return JsonResponse({
+            'id': item.id,
+            'product': item.product.name if item.product else '',
+            'quantity': item.quantity,
+            'price': str(item.price),
+            'subtotal': str(item.subtotal),
+        })
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
+@login_required
+def delete_order_item(request, item_id):
+    item = get_object_or_404(OrderItem, pk=item_id)
+    
+    if request.method == "POST":
+        item.delete()
+        return JsonResponse({'id': item_id})
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
+
+
+from django.shortcuts import render
+
+from django.contrib.auth.decorators import login_required
+
+
+from decimal import Decimal
+import json
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+
+from decimal import Decimal
+import json
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+
+
+
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from .models import GSTSetting
+
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from .models import GSTSetting
+
+@login_required
+def gst_settings_view(request):
+    bok = get_object_or_404(Registration, id=request.session.get('logg'))
+    has_new_orders = Order.objects.filter( is_new=True).exists()
+
+
+    """View and update GST settings for the logged-in user."""
+    gst_setting, created = GSTSetting.objects.get_or_create(user=request.user)
+
+    if request.method == "POST":
+        is_enabled = request.POST.get('is_enabled') == 'on'
+        gst_percentage = request.POST.get('gst_percentage') or gst_setting.gst_percentage
+
+        gst_setting.is_enabled = is_enabled
+        gst_setting.gst_percentage = gst_percentage
+        gst_setting.save()
+
+        messages.success(request, "GST settings updated successfully!")
+        return redirect('gst_settings')
+
+    context = {'gst_setting': gst_setting,'bok':bok,'has_new_orders':has_new_orders,}
+    return render(request, 'gst_settings.html', context)
+
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse, HttpResponse
+from django.contrib.auth.decorators import login_required
+
+
+
+
+
+from django.db.models import Q
+from datetime import datetime, timedelta
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+
+@login_required
+def order_list_view(request):
+    # Get logged-in registration
+    bok = get_object_or_404(Registration, id=request.session.get('logg'))
+    user = request.user
+
+    # Check if there are any new orders
+    has_new_orders = Order.objects.filter(created_by=user, is_new=True).exists()
+
+    # GST settings
+    gst_setting = GSTSetting.objects.filter(user=user).first()
+    gst_enabled = gst_setting.is_enabled if gst_setting else False
+    gst_percentage = Decimal(gst_setting.gst_percentage) if gst_enabled else Decimal("0.00")
+
+    # GET filters
+    search = request.GET.get("search", "").strip()
+    date_filter = request.GET.get("filter", "").lower()
+    custom_from = request.GET.get("from_date", "")
+    custom_to = request.GET.get("to_date", "")
+
+    # Base queryset
+    orders_qs = Order.objects.filter(created_by=user).prefetch_related('items__product').order_by('-created_at')
+
+    # Search filter: Order ID, token_no, staff name, user username
+    if search:
+        orders_qs = orders_qs.filter(
+            Q(id__icontains=search) |
+            Q(token_no__icontains=search) |
+            Q(staff__name__icontains=search) |
+            Q(user__username__icontains=search)
+        )
+
+    # Predefined date filters
+    today = datetime.today().date()
+    if date_filter == "daily":
+        orders_qs = orders_qs.filter(created_at__date=today)
+    elif date_filter == "weekly":
+        start_week = today - timedelta(days=today.weekday())
+        end_week = start_week + timedelta(days=6)
+        orders_qs = orders_qs.filter(created_at__date__range=[start_week, end_week])
+    elif date_filter == "monthly":
+        orders_qs = orders_qs.filter(created_at__year=today.year, created_at__month=today.month)
+    elif date_filter == "yearly":
+        orders_qs = orders_qs.filter(created_at__year=today.year)
+
+    # Custom date range filter
+    if custom_from:
+        try:
+            from_date = datetime.strptime(custom_from, "%Y-%m-%d").date()
+            orders_qs = orders_qs.filter(created_at__date__gte=from_date)
+        except ValueError:
+            pass
+    if custom_to:
+        try:
+            to_date = datetime.strptime(custom_to, "%Y-%m-%d").date()
+            orders_qs = orders_qs.filter(created_at__date__lte=to_date)
+        except ValueError:
+            pass
+
+    # Prepare order data for template
+    order_data = []
+    for order in orders_qs:
+        subtotal = order.subtotal
+        gst_amount = order.gst_amount if gst_enabled else Decimal("0.00")
+        cgst_amount = order.cgst_amount if gst_enabled else Decimal("0.00")
+        sgst_amount = order.sgst_amount if gst_enabled else Decimal("0.00")
+        grand_total = order.grand_total
+        paid_amount = order.received_amount or Decimal("0.00")
+        pending_amount = order.pending_amount or (grand_total - paid_amount)
+        payment_cleared = pending_amount <= 0
+
+        order_data.append({
+            "id": order.id,
+            "created_at": order.created_at.strftime("%d %b %Y — %I:%M %p"),
+            "items": order.items.all(),
+            "subtotal": subtotal,
+            "gst_percentage": gst_percentage,
+            "gst_amount": gst_amount,
+            "cgst_amount": cgst_amount,
+            "sgst_amount": sgst_amount,
+            "grand_total": grand_total,
+            "paid_amount": paid_amount,
+            "pending_amount": pending_amount,
+            "credit_amount": order.credit_amount,
+            "payment_cleared": payment_cleared,
+            "staff": getattr(order.staff, 'name', 'N/A'),
+            "is_new": order.is_new,
+            "token_no": getattr(order, 'token_no', 'N/A'),
+            "user": getattr(order.user, 'username', 'N/A'),
+        })
+
+    context = {
+        "user": user,
+        "orders": order_data,
+        "gst_enabled": gst_enabled,
+        "gst_percentage": gst_percentage,
+        "bok": bok,
+        "has_new_orders": has_new_orders,  # Flag for alerts.html
+    }
+
+    return render(request, "order_lists.html", context)
+
+
+
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+
+@csrf_exempt
+def order_picked(request, order_id):
+    if request.method == "POST":
+        order = get_object_or_404(Order, id=order_id)
+        order.is_new = False
+        order.save()
+        return JsonResponse({"success": True})
+    return JsonResponse({"success": False, "error": "Invalid method"})
+from django.http import JsonResponse
+from django.utils import timezone
+from django.http import JsonResponse
+
+def fetch_new_orders(request):
+    user = request.user
+    last_order_id = int(request.GET.get("last_order_id", 0))
+    orders = Order.objects.filter(created_by=user, id__gt=last_order_id).order_by("id")
+
+    orders_list = [
+        {
+            "id": order.id,
+            "created_at": order.created_at.strftime("%d %b %Y %I:%M %p"),
+            "subtotal": float(order.subtotal),
+            "grand_total": float(order.grand_total),
+        }
+        for order in orders
+    ]
+    return JsonResponse({"orders": orders_list})
+
+
+
+# -----------------------------
+# Delete Order
+# -----------------------------
+
+@login_required
+def delete_order(request, order_id):
+    """Delete an order and its related items."""
+    if request.method == 'POST':
+        try:
+            order = Order.objects.get(id=order_id)
+            order.delete()
+            return JsonResponse({'success': True, 'message': 'Order deleted successfully.'})
+        except Order.DoesNotExist:
+            return JsonResponse({'success': False, 'error': 'Order not found.'})
+    return JsonResponse({'success': False, 'error': 'Invalid request method.'})
+
+from decimal import Decimal, ROUND_HALF_UP
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+
+from decimal import Decimal, ROUND_HALF_UP
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+
+@login_required
+def print_order(request, order_id):
+    try:
+        # -----------------------------
+        # 1️⃣ Fetch user and order info
+        # -----------------------------
+        bok = Registration.objects.get(id=request.session['logg'])
+        order = get_object_or_404(Order.objects.prefetch_related('items__product'), id=order_id)
+
+        gst_setting = GSTSetting.objects.first()
+        gst_enabled = bool(gst_setting and gst_setting.is_enabled)
+        gst_percentage = Decimal(str(gst_setting.gst_percentage)) if gst_setting else Decimal("0.00")
+
+        subtotal = order.subtotal or Decimal("0.00")
+        if gst_enabled:
+            gst_amount = (subtotal * gst_percentage / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            cgst_amount = (gst_amount / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            sgst_amount = (gst_amount / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        else:
+            gst_amount = cgst_amount = sgst_amount = Decimal("0.00")
+
+        grand_total = (
+            subtotal + gst_amount 
+            + (order.service_charge or Decimal("0.00")) 
+            - (order.discount or Decimal("0.00")) 
+            + (order.round_off or Decimal("0.00"))
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        received_amount = order.received_amount or Decimal("0.00")
+        credit_amount = max(Decimal("0.00"), grand_total - received_amount)
+
+        # -----------------------------
+        # 2️⃣ Create image for thermal printing
+        # -----------------------------
+        width, height = 576, 3000
+        image = Image.new("L", (width, height), 255)
+        draw = ImageDraw.Draw(image)
+        font = ImageFont.truetype("cour.ttf", 28)
+        y = 20
+        line_height = 40
+        max_text_width = width - 20
+
+        # Add logo
+        try:
+            logo = Image.open("static/logo.png").convert("L")
+            max_logo_width = 150
+            logo_width = min(max_logo_width, logo.width)
+            logo = logo.resize((logo_width, int(logo.height * logo_width / logo.width)))
+            image.paste(logo, ((width - logo.width) // 2, y))
+            y += logo.height + 10
+        except:
+            pass
+
+        # -----------------------------
+        # Helper functions
+        # -----------------------------
+        def draw_line(text, y_offset=None):
+            nonlocal y
+            y_offset = y_offset or line_height
+            lines = []
+            if font.getbbox(text)[2] > max_text_width:
+                avg_char_width = font.getbbox("M")[2]
+                max_chars = max_text_width // avg_char_width
+                lines = wrap(text, width=max_chars)
+            else:
+                lines = [text]
+
+            for line in lines:
+                text_width = font.getbbox(line)[2] - font.getbbox(line)[0]
+                x = max(0, (width - text_width) // 2)
+                draw.text((x, y), line, font=font, fill=0)
+                y += y_offset
+
+        def draw_item(name, qty, price):
+            text = f"{name} x{qty} ₹{price:.2f}"
+            avg_char_width = font.getbbox("M")[2]
+            max_chars = (max_text_width - font.getbbox(f" x{qty} ₹{price:.2f}")[2]) // avg_char_width
+            lines = wrap(name, width=max_chars)
+            for i, line_name in enumerate(lines):
+                if i == len(lines) - 1:
+                    line_text = f"{line_name} x{qty} ₹{price:.2f}"
+                else:
+                    line_text = line_name
+                draw_line(line_text)
+
+        def draw_total(label, amount):
+            draw_line(f"{label} : ₹{amount:.2f}")
+
+        # -----------------------------
+        # Header & Items
+        # -----------------------------
+        draw_line("Town Canteen")
+        draw_line(bok.address)
+        draw_line(f"MOB: {bok.Mobile_Number}")
+        draw_line(f"GSTIN: {bok.gstin}")
+        draw_line("-" * 32)
+        draw_line(f"Order No: {order.id}  Token: {order.token_no}")
+        draw_line(f"Date: {order.created_at.strftime('%d-%m-%Y %H:%M')}")
+        draw_line("-" * 32)
+
+        for item in order.items.all():
+            draw_item(item.product.name, item.quantity, item.price)
+        draw_line("-" * 32)
+
+        draw_total("Subtotal", subtotal)
+        if gst_enabled:
+            draw_total(f"CGST ({gst_percentage/2:.2f}%)", cgst_amount)
+            draw_total(f"SGST ({gst_percentage/2:.2f}%)", sgst_amount)
+        if order.discount:
+            draw_total("Discount", -order.discount)
+        if order.service_charge:
+            draw_total("Service Charge", order.service_charge)
+        if order.round_off:
+            draw_total("Round Off", order.round_off)
+        draw_total("Grand Total", grand_total)
+        if credit_amount > 0:
+            draw_total("Pending Amount", credit_amount)
+        draw_line("-" * 32)
+        draw_line("Thank You! Visit Again!")
+
+        # QR code
+        try:
+            qr = Image.open("static/payment_qr.png").convert("L")
+            qr_size = 120
+            qr = qr.resize((qr_size, qr_size))
+            image.paste(qr, ((width - qr.width) // 2, y))
+            y += qr.height + 10
+            draw_line("Scan to Pay")
+        except:
+            pass
+
+        image = image.crop((0, 0, width, y))
+
+        # -----------------------------
+        # 3️⃣ Silent direct print
+        # -----------------------------
+        printer_name = "TVS-E RP 3230"
+        hprinter = win32print.OpenPrinter(printer_name)
+        try:
+            hDC = win32ui.CreateDC()
+            hDC.CreatePrinterDC(printer_name)
+            hDC.StartDoc("Order")
+            hDC.StartPage()
+            dib = ImageWin.Dib(image)
+            dib.draw(hDC.GetHandleOutput(), (0, 0, image.width, image.height))
+            hDC.EndPage()
+            hDC.EndDoc()
+            hDC.DeleteDC()
+        finally:
+            win32print.ClosePrinter(hprinter)
+
+        # -----------------------------
+        # 4️⃣ Redirect & reset POS page
+        # -----------------------------
+        return redirect("order_list_view")
+
+    except Exception as e:
+        print("Order printing error:", e)
+        return redirect("order_list_view")
+
+
+
+
+
+
+# views.py
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.contrib.auth.hashers import check_password
+from .models import StaffProfile
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from .models import StaffProfile
+from django.contrib.auth.hashers import check_password
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.contrib.auth.hashers import check_password
+from .models import StaffProfile
+
+def staff_login(request):
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+
+        if not username or not password:
+            messages.error(request, "Please enter both username and password.")
+            return render(request, "staff_login.html")
+
+        try:
+            staff = StaffProfile.objects.get(username=username)
+        except StaffProfile.DoesNotExist:
+            messages.error(request, "Invalid username or password.")
+            return render(request, "staff_login.html")
+
+        if check_password(password, staff.password):
+            request.session['staff_id'] = staff.id
+
+            return redirect("staff_pos")
+        else:
+            messages.error(request, "Invalid username or password.")
+            return render(request, "staff_login.html")
+
+    return render(request, "staff_login.html")
+
+
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.core.files.storage import FileSystemStorage
+from django.contrib.auth.hashers import make_password
+from django.contrib.auth.decorators import login_required
+
+
+# Decorator to ensure only staff can access certain views
+def logged_in_staff(function):
+    def _function(request, *args, **kwargs):
+        staff_id = request.session.get('staff_id')
+        if not staff_id:
+            messages.warning(request, "Please login as Staff")
+            return redirect('staff_login')
+        try:
+            staff = StaffProfile.objects.get(id=staff_id)
+            if staff.role != 'staff':
+                messages.warning(request, "You do not have permission to access this page.")
+                return redirect('home')
+        except StaffProfile.DoesNotExist:
+            messages.warning(request, "Staff not found. Please login again.")
+            return redirect('staff_login')
+        return function(request, *args, **kwargs)
+    return _function
+
+
+from django.shortcuts import redirect
+
+@logged_in_staff
+def staff_dashboard(request):
+    staff_id = request.session.get('staff_id')
+    if not staff_id:
+        # redirect if staff is not logged in
+        return redirect('staff_login')
+
+    try:
+        staff = StaffProfile.objects.get(id=staff_id)
+    except StaffProfile.DoesNotExist:
+        # If somehow staff was deleted
+        return redirect('staff_login')
+
+    return render(request, "staff_dashboard.html", {"staff": staff})
+
+
+from django.contrib import messages
+from django.contrib.auth.hashers import make_password
+from django.core.files.storage import FileSystemStorage
+from django.shortcuts import render, redirect, get_object_or_404
+
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+from django.contrib.auth.hashers import make_password
+from django.contrib.auth.decorators import login_required
+from .models import StaffProfile, Registration
+
+# -----------------------------
+# Register Staff
+# -----------------------------
+@login_required
+def register_staff(request):
+    # Get the logged-in user's Registration account
+    bok = get_object_or_404(Registration, id=request.session.get('logg'))
+
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        username = request.POST.get('user_name')
+        password = request.POST.get('psw')
+        # phone_number = request.POST.get('mobile_number')
+        role = 'staff'
+
+        # Check if username already exists
+        if StaffProfile.objects.filter(username=username).exists():
+            messages.error(request, "Username already exists. Please choose another.")
+            return render(request, 'register_staff.html', {'bok': bok})
+
+        # Handle image upload
+        photo = request.FILES.get('photo')
+
+        # Create staff profile
+        staff = StaffProfile(
+            registration=bok,
+            name=name,
+            username=username,
+            password=make_password(password),
+            # phone_number=phone_number,
+            role=role
+        )
+
+        if photo:
+            staff.image = photo  # Assign UploadedFile directly
+
+        staff.save()
+        messages.success(request, "Staff registered successfully")
+        return redirect('staff_list')
+
+    return render(request, 'register_staff.html', {'bok': bok})
+
+# -----------------------------
+# Update Staff
+# -----------------------------
+
+def update_staff(request, staff_id):
+    # Get the logged-in user's Registration account
+    bok = get_object_or_404(Registration, id=request.session.get('logg'))
+
+    # Get the staff profile to update
+    staff = get_object_or_404(StaffProfile, id=staff_id, registration=bok)
+
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        username = request.POST.get('user_name')
+        password = request.POST.get('psw')
+        # phone_number = request.POST.get('mobile_number')
+
+        # Check if the username is being changed to an existing one
+        if StaffProfile.objects.filter(username=username).exclude(id=staff.id).exists():
+            messages.error(request, "Username already exists. Please choose another.")
+            return render(request, 'update_staff.html', {'bok': bok, 'staff': staff})
+
+        # Update staff fields
+        staff.name = name
+        staff.username = username
+        # staff.phone_number = phone_number
+
+        # Only update password if a new one is provided
+        if password:
+            staff.password = make_password(password)
+
+        # Handle image upload
+        photo = request.FILES.get('photo')
+        if photo:
+            staff.image = photo  # Assign UploadedFile directly
+
+        staff.save()
+        messages.success(request, "Staff profile updated successfully")
+        return redirect('staff_list')
+
+    return render(request, 'update_staff.html', {'bok': bok, 'staff': staff})
+# -----------------------------
+
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib import messages
+
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib import messages
+
+from django.shortcuts import get_object_or_404, redirect
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+
+@login_required
+def delete_staff(request, staff_id):
+    # Get the logged-in user's Registration account
+    bok = get_object_or_404(Registration, id=request.session.get('logg'))
+
+    # Get the staff profile to delete
+    staff = get_object_or_404(StaffProfile, id=staff_id, registration=bok)
+
+    # Prevent deleting oneself
+    if request.user.username == staff.username:
+        messages.error(request, "You cannot delete your own account.")
+        return redirect('staff_list')
+
+    # Delete the staff
+    staff.delete()
+    messages.success(request, "Staff deleted successfully.")
+    return redirect('staff_list')
+
+
+
+def staff_logout(request):
+    request.session.flush()
+    messages.success(request, "You have been logged out.")
+    return redirect("staff_login")
+
+
+from decimal import Decimal
+import json
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+
+
+# -----------------------------
+# POS View
+# -----------------------------
+from decimal import Decimal
+import json
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+
+from django.shortcuts import redirect
+from django.contrib import messages
+from functools import wraps
+
+from functools import wraps
+from django.shortcuts import redirect
+from django.contrib.auth.decorators import login_required
+
+
+def logged_in_staff(view_func):
+    @wraps(view_func)
+    @login_required
+    def _wrapped_view(request, *args, **kwargs):
+        try:
+            # Get the Registration linked to the logged-in user
+            registration = Registration.objects.get(user=request.user)
+            # Get the first staff member for this registration
+            staff = registration.staff_members.first()
+            # Attach to request
+            request.registration = registration
+            request.staff = staff
+            return view_func(request, *args, **kwargs)
+        except Registration.DoesNotExist:
+            # If no registration is found, redirect or return an error
+            return redirect('login')
+    return _wrapped_view
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, render
+
+from decimal import Decimal
+import json
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+
+def get_logged_in_staff(request):
+    """
+    Helper function to get the staff profile and registration for the logged-in user.
+    Returns (staff, registration) or (None, None) if not found.
+    """
+    try:
+        registration = Registration.objects.get(user=request.user)
+        staff = registration.staff_members.first()  # you can implement selection logic here
+        return staff, registration
+    except Registration.DoesNotExist:
+        return None, None
+
+from decimal import Decimal
+import json
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, get_object_or_404, redirect
+from django.http import JsonResponse
+
+from decimal import Decimal
+import json
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+
+def get_logged_in_staff(request):
+    """
+    Returns the StaffProfile and Registration based on the logged-in staff user.
+    Assumes staff ID is stored in session at login.
+    """
+    staff_id = request.session.get('staff_id')  # store at staff login
+    if not staff_id:
+        return None, None
+
+    try:
+        staff = StaffProfile.objects.get(id=staff_id)
+        registration = staff.registration
+        return staff, registration
+    except StaffProfile.DoesNotExist:
+        return None, None
+
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+
+from django.contrib.auth.decorators import login_required
+import json
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+
+
+from decimal import Decimal
+import json
+from django.shortcuts import get_object_or_404
+from django.http import JsonResponse
+from django.utils import timezone
+
+from decimal import Decimal
+import json
+from django.shortcuts import get_object_or_404
+from django.http import JsonResponse
+from django.utils import timezone
+
+from decimal import Decimal
+import json
+from django.shortcuts import get_object_or_404
+from django.http import JsonResponse
+from django.utils import timezone
+
+import json
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+
+from decimal import Decimal
+import json
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+
+
+def staff_pos(request):
+    """
+    Display POS interface for staff under a specific Registration account.
+    """
+    staff = None
+    registration = None
+
+    # Get staff or registration from session
+    staff_id = request.session.get('staff_id')
+    if staff_id:
+        staff = get_object_or_404(StaffProfile, id=staff_id)
+        registration = staff.registration
+    else:
+        reg_id = request.session.get('logg')
+        if reg_id:
+            registration = get_object_or_404(Registration, id=reg_id)
+
+    if not registration or not registration.user:
+        return render(request, "error.html", {"message": "Registration account not found or not authorized."})
+
+    # Get categories and products
+    selected_category = request.GET.get('category')
+    categories = Category.objects.filter(created_by=registration.user)
+    products = Product.objects.filter(created_by=registration.user)
+    if selected_category:
+        products = products.filter(category_id=selected_category)
+
+    gst_setting = GSTSetting.objects.first()
+
+    context = {
+        'categories': categories,
+        'products': products,
+        'selected_category': int(selected_category) if selected_category else None,
+        'gst_setting': gst_setting,
+        'staff': staff,
+        'registration': registration,
+    }
+    return render(request, 'staff_pos.html', context)
+
+from decimal import Decimal
+import json
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+
+
+def submit_orderr(request):
+    """
+    Handles submitting an order from the POS interface.
+    Supports full or partial payments and GST calculation.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'Invalid request method.'}, status=400)
+
+    staff = None
+    registration = None
+
+    # Get staff or registration
+    staff_id = request.session.get('staff_id')
+    if staff_id:
+        staff = get_object_or_404(StaffProfile, id=staff_id)
+        registration = staff.registration
+    else:
+        reg_id = request.session.get('logg')
+        if reg_id:
+            registration = get_object_or_404(Registration, id=reg_id)
+
+    if not registration or not registration.user:
+        return JsonResponse({'success': False, 'error': 'Staff not authorized.'}, status=403)
+
+    try:
+        data = json.loads(request.body)
+        cart_items = data.get('cart', [])
+        gst_enabled = data.get('gst_enabled', True)
+        payment_method = data.get('payment_method')
+        upi_app = data.get('upi_app')
+        partial_amount = Decimal(str(data.get('partial_amount', 0)))
+
+        # GST calculation
+        gst_setting = GSTSetting.objects.first()
+        gst_percentage = (
+            Decimal(str(gst_setting.gst_percentage)) 
+            if gst_setting and gst_setting.is_enabled and gst_enabled else Decimal('0.00')
+        )
+
+        # Token number
+        last_order = Order.objects.filter(created_by=registration.user).order_by('-id').first()
+        token_no = last_order.token_no + 1 if last_order and last_order.token_no else 1
+
+        # Create order
+        order = Order.objects.create(
+            created_by=registration.user,
+            staff=staff,
+            gst_enabled=gst_enabled,
+            token_no=token_no,
+            is_new=True,
+        )
+
+        # Add order items
+        subtotal = Decimal('0.00')
+        for item in cart_items:
+            product_id = item.get('id')
+            quantity = int(item.get('qty', 1))
+            price = Decimal(str(item.get('price', 0)))
+
+            product = Product.objects.filter(id=product_id, created_by=registration.user).first()
+            if not product:
+                continue
+
+            OrderItem.objects.create(
+                order=order,
+                product=product,
+                quantity=quantity,
+                price=price
+            )
+            subtotal += quantity * price
+
+        # Compute GST and grand total
+        gst_amount = (subtotal * gst_percentage / 100).quantize(Decimal('0.01'))
+        sgst_amount = (gst_amount / 2).quantize(Decimal('0.01'))
+        cgst_amount = (gst_amount / 2).quantize(Decimal('0.01'))
+        grand_total = (subtotal + gst_amount).quantize(Decimal('0.01'))
+
+        # Determine paid and balance amounts
+        if payment_method.lower() == "partial_payment" and partial_amount > 0:
+            paid_amount = partial_amount
+            balance_amount = (grand_total - partial_amount).quantize(Decimal('0.01'))
+            order.payment_method = "PARTIAL_PAYMENT"
+        else:
+            paid_amount = grand_total
+            balance_amount = Decimal('0.00')
+            order.payment_method = payment_method.upper()
+            order.upi_app = upi_app.upper() if upi_app else None
+
+        # Save totals in order
+        order.total_amount = grand_total
+        order.paid_amount = paid_amount
+        order.balance_amount = balance_amount
+        order.save()
+
+        return JsonResponse({
+            'success': True,
+            'order_id': order.id,
+            'token_no': order.token_no
+        })
+
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON format.'}, status=400)
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+
+from decimal import Decimal
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from django.contrib.auth.decorators import login_required
+from decimal import Decimal
+from django.shortcuts import render
+
+def get_logged_in_staff(request):
+    """
+    Returns the StaffProfile and Registration based on the logged-in staff user.
+    Assumes staff ID is stored in session at login.
+    """
+    staff_id = request.session.get('staff_id')  # store at staff login
+    if not staff_id:
+        return None, None
+
+    try:
+        staff = StaffProfile.objects.get(id=staff_id)
+        registration = staff.registration
+        return staff, registration
+    except StaffProfile.DoesNotExist:
+        return None, None
+from decimal import Decimal
+from django.shortcuts import render
+
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+
+from django.contrib.auth.decorators import login_required
+
+def get_logged_in_staff(request):
+    """Helper to get logged-in staff and registration account."""
+    user = request.user
+    # Try to get staff profile first
+    staff = StaffProfile.objects.filter(username=user.username).first()
+    # Get registration account (owner)
+    registration = None
+    if staff:
+        registration = staff.registration
+    else:
+        registration = Registration.objects.filter(user=user).first()
+    return staff, registration
+
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+
+from decimal import Decimal
+
+
+def staff_order(request):
+    """
+    Display orders for the currently logged-in staff or registration (owner).
+    - If staff, show only orders assigned to them.
+    - If registration, show only orders created by them.
+    Includes GST, CGST, SGST, and grand total.
+    """
+
+    # --- Get logged-in staff or registration ---
+    staff = None
+    registration = None
+
+    staff_id = request.session.get('staff_id')
+    if staff_id:
+        staff = get_object_or_404(StaffProfile, id=staff_id)
+        registration = staff.registration
+    else:
+        reg_id = request.session.get('logg')
+        if reg_id:
+            registration = get_object_or_404(Registration, id=reg_id)
+
+    if not registration or not registration.user:
+        return render(request, "error.html", {"message": "Registration account not found or not authorized."})
+
+    # --- Fetch GST settings ---
+    gst_setting = GSTSetting.objects.first()
+    gst_enabled = gst_setting.is_enabled if gst_setting else False
+    gst_percentage = Decimal(gst_setting.gst_percentage) if gst_setting else Decimal('0.00')
+
+    # --- Fetch orders for the logged-in user ---
+    if staff:
+        orders = Order.objects.filter(staff=staff)
+    else:
+        orders = Order.objects.filter(created_by=registration.user) if registration.user else Order.objects.none()
+
+    orders = (
+        orders.select_related( 'created_by', 'staff')
+              .prefetch_related('items__product')
+              .order_by('-created_at')
+    )
+
+    # --- Prepare data for template ---
+    order_data = []
+    for order in orders:
+        subtotal = order.subtotal or Decimal('0.00')
+        gst_amount = (subtotal * gst_percentage / 100).quantize(Decimal('0.01')) if gst_enabled else Decimal('0.00')
+        cgst_amount = (gst_amount / 2).quantize(Decimal('0.01')) if gst_enabled else Decimal('0.00')
+        sgst_amount = (gst_amount / 2).quantize(Decimal('0.01')) if gst_enabled else Decimal('0.00')
+        grand_total = (subtotal + gst_amount).quantize(Decimal('0.01'))
+
+        staff_info = None
+        if order.staff:
+            staff_info = {
+                'name': order.staff.name,
+                'role': order.staff.role,
+                'phone_number': order.staff.phone_number,
+                'image': order.staff.image.url if order.staff.image else None,
+            }
+
+        order_data.append({
+            'id': order.id,
+            'staff': staff_info,
+            'created_at': order.created_at,
+            'items': order.items.all(),
+            'subtotal': subtotal,
+            'gst_percentage': gst_percentage,
+            'gst_amount': gst_amount,
+            'cgst_amount': cgst_amount,
+            'sgst_amount': sgst_amount,
+            'grand_total': grand_total,
+        })
+
+    # --- Render template ---
+    context = {
+        'orders': order_data,
+        'gst_enabled': gst_enabled,
+        'gst_percentage': gst_percentage,
+        'staff': staff,
+        'registration': registration,
+    }
+
+    return render(request, 'staff_orders.html', context)
+
+
+
+
+import os
+import zipfile
+from io import BytesIO
+from django.conf import settings
+from django.http import FileResponse
+
+def download_database(request):
+    db_path = os.path.join(settings.BASE_DIR, 'db.sqlite3')
+    media_path = os.path.join(settings.MEDIA_ROOT)
+
+    # Create an in-memory ZIP file
+    zip_buffer = BytesIO()
+    with zipfile.ZipFile(zip_buffer, 'w') as zip_file:
+        # Add the SQLite3 database
+        zip_file.write(db_path, 'db.sqlite3')
+
+        # Add all media files
+        for root, dirs, files in os.walk(media_path):
+            for file in files:
+                file_path = os.path.join(root, file)
+                relative_path = os.path.relpath(file_path, media_path)
+                zip_file.write(file_path, os.path.join('media', relative_path))
+
+    zip_buffer.seek(0)
+
+    # Return zip file as downloadable response
+    return FileResponse(zip_buffer, as_attachment=True, filename='database_and_media.zip')
+
+
+def download_now(request):
+    return render(request,"download_now.html")
+
+def download_device_app(request):
+    return render(request,"download_device_app.html")
+
+from decimal import Decimal, ROUND_HALF_UP
+from django.shortcuts import render, get_object_or_404
+
+
+
+def check(request):
+    order = Order.objects.all()
+    return render(request, "check.html", {"order": order})
+
+from decimal import Decimal, ROUND_HALF_UP
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
+
+
+@login_required
+def get_order(request, order_id):
+    order = get_object_or_404(Order, id=order_id, created_by=request.user)
+
+    items = []
+    for item in order.items.all():
+        items.append({
+            "item_id": item.id,
+            "product": item.product.name,
+            "product_id": item.product.id,
+            "quantity": item.quantity,
+            "price": float(item.price),
+        })
+
+    return JsonResponse({
+        "order_id": order.id,
+        "gst_enabled": order.gst_enabled,
+        "items": items
+    })
+
+
+from django.shortcuts import render, get_object_or_404
+
+from django.shortcuts import render, get_object_or_404
+
+from decimal import Decimal
+from django.shortcuts import render, get_object_or_404
+
+from decimal import Decimal, ROUND_HALF_UP
+from django.shortcuts import get_object_or_404, render
+from django.contrib.auth.decorators import login_required
+
+from decimal import Decimal, ROUND_HALF_UP
+from django.shortcuts import get_object_or_404, render
+from django.contrib.auth.decorators import login_required
+
+
+def staff_print_bill(request, order_id):
+    registration_id = request.session.get('staff_id')  # or 'logg'
+    
+    # Get StaffProfile
+    staff = StaffProfile.objects.filter(registration_id=registration_id).first()
+    registration = staff.registration if staff else None
+
+    # Fetch order with related items and products
+    order = get_object_or_404(
+        Order.objects.prefetch_related('items__product'),
+        id=order_id
+    )
+
+    # Calculate subtotal from order items
+    subtotal = Decimal('0.00')
+    for item in order.items.all():
+        subtotal += item.price * item.quantity
+    subtotal = subtotal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    # GST Settings
+    gst_setting = GSTSetting.objects.first()
+    gst_enabled = bool(gst_setting and gst_setting.is_enabled)
+    gst_percentage = Decimal(str(gst_setting.gst_percentage)) if gst_enabled else Decimal("0.00")
+
+    # GST Calculations
+    if gst_enabled:
+        gst_amount = (subtotal * gst_percentage / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        cgst_amount = (gst_amount / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        sgst_amount = (gst_amount / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    else:
+        gst_amount = cgst_amount = sgst_amount = Decimal("0.00")
+
+    grand_total = (subtotal + gst_amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    # Pass to template
+    context = {
+        "order": order,
+        "registration": registration,
+        "gst_enabled": gst_enabled,
+        "gst_percentage": float(gst_percentage),
+        "cgst_percent": float(gst_percentage / 2),
+        "sgst_percent": float(gst_percentage / 2),
+        "cgst_amount": cgst_amount,
+        "sgst_amount": sgst_amount,
+        "gst_amount": gst_amount,
+        "grand_total": grand_total,
+        "subtotal": subtotal,
+    }
+
+    return render(request, "staff_print_bill.html", context)
+
+
+from django.shortcuts import render, get_object_or_404
+from django.http import JsonResponse
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.csrf import csrf_exempt
+import json
+from decimal import Decimal
+
+
+@login_required
+def daily_balance_page(request):
+    user = request.user
+    denominations = [10, 20, 50, 100, 200, 500]
+    balances = DailyBalance.objects.filter(user=user)
+    return render(request, 'balance.html', {'balances': balances, 'denominations': denominations})
+
+@login_required
+def get_daily_balance(request):
+    balance = DailyBalance.get_or_create_for_date(request.user, timezone.now().date())
+    return JsonResponse({
+        "success": True,
+        "date": str(balance.date),
+        "opening_balance": float(balance.opening_balance),
+        "manual_cash": float(balance.manual_cash),
+        "expenses_total": float(balance.expenses_total),
+        "closing_balance": float(balance.closing_balance),
+        "is_closed": balance.is_closed
+    })
+
+@login_required
+def get_manual_cash_logs(request):
+    balance = DailyBalance.get_or_create_for_date(request.user, timezone.now().date())
+    logs = balance.cash_logs.all().order_by('added_at')
+    return JsonResponse({"logs": [{"id": log.id, "denomination": float(log.denomination),
+                                   "count": log.count, "total": float(log.total),
+                                   "added_at": log.added_at.strftime("%H:%M:%S")} for log in logs]})
+
+@login_required
+def get_expense_logs(request):
+    balance = DailyBalance.get_or_create_for_date(request.user, timezone.now().date())
+    logs = balance.expense_logs.all().order_by('-added_at')
+    return JsonResponse({"logs": [{"id": log.id, "description": log.description,
+                                   "amount": float(log.amount),
+                                   "added_at": log.added_at.strftime("%H:%M:%S")} for log in logs]})
+
+@login_required
+def add_manual_cash(request):
+    if request.method != "POST": return JsonResponse({"success": False, "error": "POST required"})
+    data = json.loads(request.body)
+    balance = DailyBalance.get_or_create_for_date(request.user, timezone.now().date())
+    for entry in data.get("entries", []):
+        denom = Decimal(entry.get("denomination", 0))
+        count = int(entry.get("count", 0))
+        if denom > 0 and count > 0:
+            ManualCashLog.objects.create(balance=balance, denomination=denom, count=count)
+    return JsonResponse({"success": True})
+
+@login_required
+def add_expense(request):
+    if request.method != "POST": return JsonResponse({"success": False, "error": "POST required"})
+    data = json.loads(request.body)
+    description = data.get("description")
+    amount = Decimal(data.get("amount", 0))
+    if not description or amount <= 0: return JsonResponse({"success": False, "error": "Invalid data"})
+    balance = DailyBalance.get_or_create_for_date(request.user, timezone.now().date())
+    ExpenseLog.objects.create(balance=balance, description=description, amount=amount)
+    return JsonResponse({"success": True})
+
+@csrf_exempt
+def delete_manual_cash(request):
+    if request.method != "POST": return JsonResponse({"success": False, "error": "POST required"})
+    data = json.loads(request.body)
+    log = get_object_or_404(ManualCashLog, id=data.get("id"))
+    balance = log.balance
+    log.delete()
+    balance.manual_cash = sum(l.total for l in balance.cash_logs.all())
+    balance.recalc_closing_balance()
+    return JsonResponse({"success": True, "new_closing_balance": float(balance.closing_balance)})
+
+@csrf_exempt
+def delete_expense(request):
+    if request.method != "POST": return JsonResponse({"success": False, "error": "POST required"})
+    data = json.loads(request.body)
+    log = get_object_or_404(ExpenseLog, id=data.get("id"))
+    balance = log.balance
+    log.delete()
+    balance.expenses_total = sum(e.amount for e in balance.expense_logs.all())
+    balance.recalc_closing_balance()
+    return JsonResponse({"success": True, "new_closing_balance": float(balance.closing_balance)})
+
+@login_required
+def close_balance(request):
+    if request.method != "POST": return JsonResponse({"success": False, "error": "POST required"})
+    balance = DailyBalance.get_or_create_for_date(request.user, timezone.now().date())
+    if balance.is_closed: return JsonResponse({"success": False, "error": "Already closed"})
+    balance.is_closed = True
+    balance.save()
+    return JsonResponse({"success": True, "is_closed": True})
+
+
+
+
+# --------------------------
+# Pending Orders List
+# --------------------------
+def pending_orders(request):
+    # Get all orders with pending_amount > 0
+    orders_with_pending = Order.objects.filter(pending_amount__gt=Decimal('0.00'))
+
+    context = {
+        'orders': orders_with_pending
+    }
+    return render(request, 'pending.html', context)
+
+
+# --------------------------
+# Add Second Payment
+# --------------------------
+def add_pending_payment(request, order_id):
+    order = get_object_or_404(Order, id=order_id)
+
+    if request.method == "POST":
+        method = request.POST.get('method')
+        upi_app = request.POST.get('upi_app')
+        amount = request.POST.get('amount')
+
+        if amount:
+            amount = Decimal(amount)
+            if amount > 0 and amount <= order.pending_amount:
+                # Update order with second payment
+                order.received_amount += amount
+                order.pending_amount -= amount
+
+                # Store second payment fields
+                order.second_method = method
+                order.second_upi_app = upi_app if method == 'UPI' else None
+                order.second_amount = amount
+
+                order.save()
+                messages.success(request, "Second payment added successfully!")
+                return redirect('pending_orders')
+            else:
+                messages.error(request, "Invalid amount entered.")
+        else:
+            messages.error(request, "Amount is required.")
+
+    return render(request, 'add_payment.html', {'order': order})

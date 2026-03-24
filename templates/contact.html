@@ -1,0 +1,183 @@
+{% include 'header.html' %}
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+
+<!-- Css Styles -->
+<link rel="stylesheet" href="static/css/bootstrap.min.css" type="text/css">
+<link rel="stylesheet" href="static/css/font-awesome.min.css" type="text/css">
+<link rel="stylesheet" href="static/css/elegant-icons.css" type="text/css">
+<link rel="stylesheet" href="static/css/nice-select.css" type="text/css">
+<link rel="stylesheet" href="static/css/magnific-popup.css" type="text/css">
+<link rel="stylesheet" href="static/css/jquery-ui.min.css" type="text/css">
+<link rel="stylesheet" href="static/css/owl.carousel.min.css" type="text/css">
+<link rel="stylesheet" href="static/css/slicknav.min.css" type="text/css">
+<link rel="stylesheet" href="static/css/style.css" type="text/css">
+
+
+<!-- Breadcrumb Section -->
+<div class="breadcrumb-option" style="background-image: url('https://lh3.googleusercontent.com/p/AF1QipPFIzGpOax0x_pBAw2ybDLrcv4E4Y7NMOI1roNF=s1360-w1360-h1020'); background-size: cover; background-position: center; background-repeat: no-repeat; position: relative;">
+    <!-- Overlay to reduce brightness -->
+    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5);"></div>
+
+    <div class="container" style="position: relative; z-index: 1;height:100px;">
+        <div class="row">
+            <div class="col-lg-12 text-center">
+                <div class="breadcrumb__text" style="color: white;">
+                    <h2>Contact Us</h2>
+                    <div class="breadcrumb__links">
+                        <a href="{% url 'home' %}" style="color: white;"><i class="fa fa-home"></i> Home</a>
+                        <span style="color: white;"> Contact Us</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+    @media (max-width: 768px) {
+    .breadcrumb-option .container {
+        display: flex;
+        justify-content: center;
+        margin-top: 40px;
+        align-items: center;
+        height: 200px; /* or adjust as needed */
+        text-align: center;
+    }
+
+    .breadcrumb__text {
+        width: 100%;
+    }
+}
+
+</style>
+
+
+
+<!-- Contact Section Begin -->
+<section class="contact spad">
+    <div class="container">
+        <div class="row">
+            <!-- Contact Information -->
+            <div class="col-lg-6 col-md-6">
+                <div class="contact__text">
+                    <div class="section-title">
+                        <h2>Contact Sigma Cars</h2>
+                        <p>To make requests for further information, contact us via our social channels.</p>
+                    </div>
+                    <ul>
+                        <li><span>Weekday</span> 09:00 am to 8:00 pm</li>
+                        <!-- <li><span>Saturday:</span> 10:00 am to 7:00 pm</li> -->
+                        <li><span>Sunday:</span> Closed</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Contact Form -->
+            <div class="col-lg-6 col-md-6">
+                <div class="contact__form">
+                    <form method="POST" action="{% url 'contact_form' %}">
+                        {% csrf_token %}
+                        <div class="row">
+                            <div class="col-lg-6">
+                                <input type="text" name="name" placeholder="Name">
+                            </div>
+                            <div class="col-lg-6">
+                                <input type="text" name="email" placeholder="Email">
+                            </div>
+                        </div>
+                        <input type="text" name="subject" placeholder="Subject">
+                        <textarea placeholder="Your Question" name="message"></textarea>
+                        <button type="submit" class="site-btn">Submit Now</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<!-- Contact Section End -->
+
+<!-- Scroll Up Button -->
+<a href="#" class="scroll-up" id="scrollUp">↑</a>
+
+<!-- Scroll Up Button CSS -->
+<style>
+    .scroll-up {
+        position: fixed;
+        bottom: 30px;
+        right: 30px;
+        width: 40px;
+        height: 40px;
+        background-color: #ff6f61;
+        color: white;
+        text-align: center;
+        line-height: 40px;
+        border-radius: 50%;
+        font-size: 24px;
+        cursor: pointer;
+        display: none;
+        z-index: 1000;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        transition: opacity 0.4s ease, transform 0.3s ease;
+    }
+    .scroll-up:hover {
+        transform: scale(1.1);
+    }
+</style>
+
+<!-- Scroll Up Button JavaScript -->
+<script>
+    const scrollUp = document.getElementById("scrollUp");
+
+    window.addEventListener("scroll", () => {
+        if (window.scrollY > 300) {
+            scrollUp.style.display = "block";
+        } else {
+            scrollUp.style.display = "none";
+        }
+    });
+
+    scrollUp.addEventListener("click", (e) => {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+</script>
+
+<!-- AOS Library (Animate On Scroll) -->
+<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script>
+    AOS.init({
+        duration: 1000,
+        once: true
+    });
+</script>
+
+<!-- Google Map Embed -->
+<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3937.2280246052073!2d76.62180579999999!3d9.313053!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3b06230035417037%3A0xadfa73d8dca1c3d5!2sSigma%20Cars!5e0!3m2!1sen!2sin!4v1742671308559!5m2!1sen!2sin" width="100%" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+
+<!-- Footer Section -->
+{% include 'footer.html' %}
+
+<!-- Search Begin -->
+<div class="search-model">
+    <div class="h-100 d-flex align-items-center justify-content-center">
+        <div class="search-close-switch">+</div>
+        <form class="search-model-form">
+            <input type="text" id="search-input" placeholder="Search here.....">
+        </form>
+    </div>
+</div>
+<!-- Search End -->
+
+<!-- Js Plugins -->
+<script src="static/js/jquery-3.3.1.min.js"></script>
+<script src="static/js/bootstrap.min.js"></script>
+<script src="static/js/jquery.nice-select.min.js"></script>
+<script src="static/js/jquery-ui.min.js"></script>
+<script src="static/js/jquery.magnific-popup.min.js"></script>
+<script src="static/js/mixitup.min.js"></script>
+<script src="static/js/jquery.slicknav.js"></script>
+<script src="static/js/owl.carousel.min.js"></script>
+<script src="static/js/main.js"></script>
+
+</body>
+</html>

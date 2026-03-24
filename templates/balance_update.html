@@ -1,0 +1,104 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="">
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Update Daily Balance</h5>
+            <small>
+                {{ balance.date }} — Shift {{ balance.shift_number }}
+            </small>
+        </div>
+
+        <div class="card-body">
+            <form method="POST" id="updateBalanceForm">
+                {% csrf_token %}
+
+         
+                <div class="row g-3">
+
+                    <!-- Opening Balance -->
+                    <div class="col-md-6">
+                        <label for="opening_balance" class="form-label">Opening Balance</label>
+                        <input type="number" step="0.01" class="form-control calc-field"
+                               id="opening_balance" name="opening_balance"
+                               value="{{ balance.opening_balance }}">
+                    </div>
+
+                    <!-- Cash In -->
+                    <div class="col-md-6">
+                        <label for="cash_in" class="form-label">Cash In</label>
+                        <input type="number" step="0.01" class="form-control calc-field"
+                               id="cash_in" name="cash_in"
+                               value="{{ balance.cash_in }}">
+                    </div>
+
+                    <!-- Cash Out -->
+                    <div class="col-md-6">
+                        <label for="cash_out" class="form-label">Cash Out</label>
+                        <input type="number" step="0.01" class="form-control calc-field"
+                               id="cash_out" name="cash_out"
+                               value="{{ balance.cash_out }}">
+                    </div>
+
+                    <!-- Closing Balance (actual counted) -->
+                    <div class="col-md-6">
+                        <label for="closing_balance" class="form-label">Closing (Cash Counted)</label>
+                        <input type="number" step="0.01" class="form-control calc-field"
+                               id="closing_balance" name="closing_balance"
+                               value="{{ balance.closing_balance }}">
+                    </div>
+
+                    <!-- Expected Closing Balance (readonly) -->
+                    <!-- <div class="col-md-6">
+                        <label class="form-label">Expected Closing Balance</label>
+                        <input type="number" step="0.01" class="form-control"
+                               id="expected_closing" 
+                               value="{{ balance.expected_closing_balance }}" readonly>
+                    </div>
+
+                
+                    <div class="col-md-6">
+                        <label for="overall_balance" class="form-label">Variance (Closing – Expected)</label>
+                        <input type="number" step="0.01" class="form-control"
+                               id="overall_balance" name="overall_balance"
+                               value="{{ balance.overall_balance }}" readonly>
+                    </div> -->
+
+                </div>
+
+                <div class="d-flex justify-content-end mt-4">
+                    <button type="submit" class="btn btn-success me-2">Save Changes</button>
+                    <a href="{% url 'list_balances' %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function recalc() {
+    let opening = parseFloat(document.getElementById('opening_balance').value) || 0;
+    let cashIn = parseFloat(document.getElementById('cash_in').value) || 0;
+    let cashOut = parseFloat(document.getElementById('cash_out').value) || 0;
+    let closing = parseFloat(document.getElementById('closing_balance').value) || 0;
+
+    // Expected closing
+    let expected = opening + cashIn - cashOut;
+    document.getElementById('expected_closing').value = expected.toFixed(2);
+
+    // Variance
+    let variance = closing - expected;
+    document.getElementById('overall_balance').value = variance.toFixed(2);
+}
+
+document.querySelectorAll('.calc-field').forEach(el => {
+    el.addEventListener('input', recalc);
+});
+</script>

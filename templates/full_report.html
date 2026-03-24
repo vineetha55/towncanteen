@@ -1,0 +1,250 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+  {% include 'alerts.html' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town Canteen | Dashboard</title>
+
+<!-- Google Fonts & Chart.js -->
+<link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: 'Poppins', sans-serif;
+    background: #f4f6f9;
+    margin: 0;
+    padding: 0;
+}
+
+/* FILTER BAR */
+.top-filter {
+    position: absolute;
+    top: 80px;
+    right: 20px;
+    background: #fff;
+    padding: 8px 12px;
+    border-radius: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+/* MAIN LAYOUT */
+.layout {
+    display: flex;
+    gap: 20px;
+    padding: 15px;
+    margin-top: 20px;
+}
+.left-box { flex: 1.1; }
+.right-box { flex: 0.9; }
+
+/* TABLE STYLING */
+table {
+    width: 100%;
+    background: #fff;
+    border-radius: 12px;
+    border-collapse: collapse;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+}
+th, td {
+    padding: 9px;
+    border-bottom: 1px solid #eee;
+    font-size: 0.9rem;
+}
+th { background: #f1f3f7; font-weight: 600; }
+
+/* CHART CARD */
+.chart-card {
+    background: #fff;
+    padding: 12px;
+    border-radius: 12px;
+    min-height: 300px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.05);
+    margin-bottom: 20px;
+}
+.chart-title {
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+/* PIE CHART WITH LEGEND */
+.pie-container {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+.pie-container canvas {
+    width: 250px !important;
+    height: 250px !important;
+}
+.pie-legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+.legend-color {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+}
+
+@media (max-width: 992px) {
+    .layout { flex-direction: column; }
+    .top-filter { position: static; width: 100%; margin-top: 10px; }
+    .pie-container { flex-direction: column; align-items: flex-start; }
+    .pie-legend { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- FILTER BAR -->
+<form method="get" class="top-filter">
+    <label style="font-size:0.78rem;font-weight:600;">Filter:</label>
+
+    <select name="filter" id="filter" onchange="toggleCustomDates()">
+        <option value="today" {% if selected_filter == 'today' %}selected{% endif %}>Today</option>
+        <option value="week" {% if selected_filter == 'week' %}selected{% endif %}>Week</option>
+        <option value="month" {% if selected_filter == 'month' %}selected{% endif %}>Month</option>
+        <option value="year" {% if selected_filter == 'year' %}selected{% endif %}>Year</option>
+        <option value="custom" {% if selected_filter == 'custom' %}selected{% endif %}>Custom</option>
+    </select>
+
+    <div id="custom-date-box" style="display:{% if selected_filter == 'custom' %}flex{% else %}none{% endif %}; gap:5px;">
+        <input type="date" name="start" value="{{ start_date }}">
+        <input type="date" name="end" value="{{ end_date }}">
+    </div>
+
+    <button class="btn btn-primary btn-sm">Apply</button>
+    <a href="{% url 'employee_home' %}" class="btn btn-secondary btn-sm">Reset</a>
+</form>
+<br><br>
+<!-- MAIN LAYOUT -->
+<div class="layout">
+
+    <!-- PAYMENT SUMMARY -->
+    <div class="left-box">
+        <h4 class="fw-semibold text-secondary">Payment Mode Summary</h4>
+        <table>
+            <thead>
+                <tr><th>Mode</th><th>Amount (₹)</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Cash</td><td>₹ {{ cash_total|floatformat:2 }}</td></tr>
+                <tr><td>Repayments</td><td>₹ {{ credit_repayment_total|floatformat:2 }}</td></tr>
+                <tr><td>Initial Credit</td><td>₹ {{ credit_total|floatformat:2 }}</td></tr>
+                <tr><td>Outstanding Credits</td><td>₹ {{ current_overall_credit|floatformat:2 }}</td></tr>
+
+                <tr><th colspan="2">UPI</th></tr>
+                <tr><td>GPay</td><td>₹ {{ gpay_total|floatformat:2 }}</td></tr>
+                <tr><td>PhonePe</td><td>₹ {{ phonepe_total|floatformat:2 }}</td></tr>
+                <tr><td>Paytm</td><td>₹ {{ paytm_total|floatformat:2 }}</td></tr>
+
+                <tr><th colspan="2">Card Payments</th></tr>
+                <tr><td>AXIS</td><td>₹ {{ card_totals.AXIS|floatformat:2 }}</td></tr>
+                <tr><td>HDFC</td><td>₹ {{ card_totals.HDFC|floatformat:2 }}</td></tr>
+                <tr><td>ICICI</td><td>₹ {{ card_totals.ICICI|floatformat:2 }}</td></tr>
+                <tr><td>SBI</td><td>₹ {{ card_totals.SBI|floatformat:2 }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="right-box">
+
+        <div class="chart-card">
+            <div class="chart-title">Overall Payment Share</div>
+            <div class="pie-container">
+                <canvas id="pieChart"></canvas>
+                <div id="pieLegend" class="pie-legend"></div>
+            </div>
+        </div>
+
+        <div class="chart-card">
+            <div class="chart-title">All Payments Breakdown (Horizontal)</div>
+            <canvas id="barChart"></canvas>
+        </div>
+
+    </div>
+</div>
+
+<!-- CHART JS -->
+<script>
+const labels = [
+    "Cash", "Repayments", "Initial Credit", "Outstanding Credits",
+    "GPay", "PhonePe", "Paytm",
+    "AXIS", "HDFC", "ICICI", "SBI"
+];
+
+const values = [
+    {{ cash_total|default:0 }},
+    {{ credit_repayment_total|default:0 }},
+    {{ credit_total|default:0 }},
+    {{ current_overall_credit|default:0 }},
+    {{ gpay_total|default:0 }},
+    {{ phonepe_total|default:0 }},
+    {{ paytm_total|default:0 }},
+    {{ card_totals.AXIS|default:0 }},
+    {{ card_totals.HDFC|default:0 }},
+    {{ card_totals.ICICI|default:0 }},
+    {{ card_totals.SBI|default:0 }}
+];
+
+const colors = [
+    "#4e73df","#e74a3b","#36b9cc","#1cc88a","#f6c23e",
+    "#858796","#9b59b6","#2ecc71","#3498db","#e67e22","#9c27b0"
+];
+
+// PIE CHART
+new Chart(document.getElementById('pieChart'), {
+    type: 'pie',
+    data: { labels: labels, datasets: [{ data: values, backgroundColor: colors }] },
+    options: { plugins: { legend: { display: false } } }
+});
+
+// BUILD PIE LEGEND
+const legendContainer = document.getElementById("pieLegend");
+legendContainer.innerHTML = "";
+labels.forEach((lbl, i) => {
+    const item = document.createElement("div");
+    item.className = "legend-item";
+    item.innerHTML = `<div class="legend-color" style="background:${colors[i]}"></div>
+                      <span><b>${lbl}</b>: ₹${values[i]}</span>`;
+    legendContainer.appendChild(item);
+});
+
+// HORIZONTAL BAR CHART
+new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: { labels: labels, datasets: [{ label: "Amount (₹)", data: values, backgroundColor: colors }] },
+    options: { indexAxis: 'y', scales: { x: { beginAtZero: true } } }
+});
+
+// TOGGLE CUSTOM DATE INPUT
+function toggleCustomDates() {
+    document.getElementById('custom-date-box').style.display =
+        document.getElementById('filter').value === "custom" ? "flex" : "none";
+}
+</script>
+
+</body>
+</html>

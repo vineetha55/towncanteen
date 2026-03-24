@@ -1,0 +1,54 @@
+{% load static %}
+
+<h2>Add Product For Another User</h2>
+
+<form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <label>Select User (Registration)</label>
+    <select name="registration_id" required>
+        <option value="">-- Select User --</option>
+        {% for r in registrations %}
+            <option value="{{ r.id }}">{{ r.First_name }} ({{ r.Email }})</option>
+        {% endfor %}
+    </select>
+
+    <br><br>
+
+    <label>Select Category</label>
+    <select name="category_id">
+        <option value="">-- None --</option>
+        {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+        {% endfor %}
+    </select>
+
+    <br><br>
+
+    <label>Product Name</label>
+    <input type="text" name="name" required>
+
+    <br><br>
+
+    <label>Price</label>
+    <input type="number" name="price" step="0.01">
+
+    <br><br>
+
+    <label>Stock</label>
+    <input type="number" name="stock">
+
+    <br><br>
+
+    <label>Description</label>
+    <textarea name="description"></textarea>
+
+    <br><br>
+
+    <label>Image</label>
+    <input type="file" name="image">
+
+    <br><br>
+
+    <button type="submit">Add Product</button>
+</form>

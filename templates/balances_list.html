@@ -1,0 +1,14 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="">
+
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <h4 class="fw-semibold text-secondary mb-2 mb-md-0">Transactions</h4>
+        <a href="{% url 'close_shift_view' %}" class="btn btn-success btn-sm">Close Balance</a>
+    </div>

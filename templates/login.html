@@ -1,0 +1,134 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Restaurant POS - Login</title>
+
+  <!-- Bootstrap & Fonts -->
+  <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(to right, #ffecd2, #fcb69f);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+    }
+
+    .login-container {
+      background: #fff;
+      padding: 40px 35px;
+      border-radius: 15px;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .login-container img {
+      width: 80px;
+      margin-bottom: 15px;
+    }
+
+    h3 {
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .text-muted {
+      font-size: 14px;
+      margin-bottom: 25px;
+    }
+
+    .form-control {
+      border-radius: 8px;
+      font-size: 14px;
+      padding: 10px 12px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      border-radius: 8px;
+      font-weight: 600;
+      background-color: #ff7b54;
+      border-color: #ff7b54;
+      transition: 0.3s;
+    }
+
+    .btn-primary:hover {
+      background-color: #ff5a1f;
+      border-color: #ff5a1f;
+    }
+
+    .error-message {
+      color: red;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    a {
+      color: #ff5a1f;
+      font-size: 14px;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-container">
+    <img src="{% static 'logo.png' %}" alt="Restaurant Logo">
+    <h3>Welcome Back</h3>
+    <p class="text-muted">Login to Restaurant POS</p>
+
+    {% if messages %}
+      <div class="error-message">
+        {% for msg in messages %}
+          <p>{{ msg }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'login' %}">
+      {% csrf_token %}
+      <div class="form-group text-left">
+        <label class="font-weight-bold">Username</label>
+        <input type="text" name="user_name" class="form-control" placeholder="Enter username" required>
+      </div>
+
+      <div class="form-group text-left">
+        <label class="font-weight-bold">Password</label>
+        <input type="password" name="pword" id="password" class="form-control" placeholder="Enter password" required>
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" id="showPassword">
+          <label class="form-check-label" for="showPassword">Show Password</label>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary mt-3">Login</button>
+
+      <div class="mt-3">
+        <a href="{% url 'home' %}">← Back to Home</a>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    document.getElementById('showPassword').addEventListener('change', function() {
+      const pwd = document.getElementById('password');
+      pwd.type = this.checked ? 'text' : 'password';
+    });
+  </script>
+
+</body>
+</html>

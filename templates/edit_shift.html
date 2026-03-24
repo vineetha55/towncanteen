@@ -1,0 +1,218 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Shift | {{ shift_number }}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <style>
+        body { background: #f1f4f9; font-family: "Segoe UI", sans-serif; }
+
+        .section-card {
+            background: white; padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+        }
+
+        .section-header {
+            background: #e42f4a; padding: 10px 15px;
+            border-radius: 7px; color: white;
+            font-weight: 600; margin-bottom: 18px;
+        }
+
+        .summary-field input { background: #e9ecef; font-weight: bold; }
+        .denom-table input { height: 42px; font-weight: 500; }
+
+        .total-cash-box { font-size: 1.3rem; color: #1a7431; font-weight: 700; }
+    </style>
+</head>
+
+<body>
+
+<div class="container mt-4">
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="row g-4">
+
+            <!-- LEFT SECTION -->
+            <div class="col-lg-6">
+                <div class="section-card">
+
+                    <div class="section-header d-flex align-items-center justify-content-between">
+                        <h6 class="mb-0">Edit – Shift {{ shift_number }}</h6>
+
+                        <div class="d-flex align-items-center gap-2">
+                            <label class="form-label fw-bold mb-0">Date</label>
+                            <input type="date" name="selected_date" id="selected_date"
+                                   class="form-control form-control-sm"
+                
+                                   value="{{ shift.date|date:'Y-m-d' }}">
+                            
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label">Opening Balance</label>
+                            <input type="number" class="form-control" id="opening_balance"
+                                   value="{{ opening_balance }}" readonly>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Cash In</label>
+                            <input type="number" class="form-control" id="receipts"
+                                   value="{{ shift.cashin_total }}" readonly>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Cash Out</label>
+                            <input type="number" class="form-control" id="office_amount"
+                                   value="{{ shift.cashout_total }}" readonly>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Cash in Hand</label>
+                            <input type="number" class="form-control" id="total" readonly>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="row g-3">
+
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Short</label>
+                            <input type="number" id="short" name="short"
+                                   class="form-control" readonly>
+                        </div>
+
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Balance</label>
+                            <input type="number" id="balance" name="balance"
+                                   class="form-control" readonly>
+                        </div>
+
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Excess</label>
+                            <input type="number" id="excess" name="excess"
+                                   class="form-control" readonly>
+                        </div>
+
+                        <div class="col-6 summary-field">
+                            <label class="form-label">Closing Balance</label>
+                            <input type="number" step="0.01" id="closing_balance"
+                                   name="closing_balance"
+                                   value="{{ shift.closing_balance }}"
+                                   class="form-control">
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Note</label>
+                            <input type="text" id="note" name="note"
+                                   class="form-control" value="{{ shift.note }}">
+                        </div>
+
+                        <div class="text-end mt-2">
+                            <span class="fw-bold">Total Cash Counted: </span>
+                            <span id="denom_total_display" class="total-cash-box">0.00</span>
+                            <input type="hidden" id="denomination_total" name="denomination_total" value="0">
+                        </div>
+
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- RIGHT SECTION -->
+            <div class="col-lg-6">
+                <div class="section-card">
+
+                    <div class="text-end mb-3">
+                        <button type="submit" class="btn btn-danger btn-sm">
+                            <i class="bi bi-check-circle"></i> Close Shift
+                        </button>
+                    </div>
+
+                    <table class="table table-bordered denom-table">
+                        <thead class="table-danger text-center">
+                        <tr>
+                            <th>Denomination</th>
+                            <th>Count</th>
+                            <th>Amount</th>
+                        </tr>
+                        </thead>
+
+                        <tbody>
+                        {% for d in denominations %}
+                        <tr class="denom-row">
+                            <td class="text-center">₹{{ d }}</td>
+                            <td>
+                                <input type="number"
+                                       name="denomination_{{ d }}"
+                                       class="form-control denom-count"
+                                       value="{{ existing.d|default_if_none:0 }}">
+                            </td>
+                            <td>
+                                <input type="text"
+                                       class="form-control denom-amount"
+                                       value="0.00" readonly>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+
+                </div>
+            </div>
+
+        </div>
+    </form>
+</div>
+
+<script>
+function updateTotal() {
+    const opening = parseFloat($('#opening_balance').val()) || 0;
+    const receipts = parseFloat($('#receipts').val()) || 0;
+    const office = parseFloat($('#office_amount').val()) || 0;
+    const total = opening + receipts - office;
+    $('#total').val(total.toFixed(2));
+
+    let closing = parseFloat($('#closing_balance').val());
+    if (!closing || closing === 0) {
+        $('#closing_balance').val(total.toFixed(2));
+        closing = total;
+    }
+
+    let denom_total = 0;
+
+    $('.denom-row').each(function () {
+        let denom = parseInt($(this).find('.denom-count').attr('name').split('_')[1]);
+        let count = parseFloat($(this).find('.denom-count').val()) || 0;
+        let amount = denom * count;
+        $(this).find('.denom-amount').val(amount.toFixed(2));
+        denom_total += amount;
+    });
+
+    $('#denom_total_display').text(denom_total.toFixed(2));
+    $('#denomination_total').val(denom_total.toFixed(2));
+
+    const balance = denom_total - closing;
+    $('#balance').val(balance.toFixed(2));
+    $('#excess').val(balance > 0 ? balance.toFixed(2) : 0);
+    $('#short').val(balance < 0 ? Math.abs(balance).toFixed(2) : 0);
+}
+
+$(document).on('input', '.denom-count, #closing_balance', updateTotal);
+$(document).ready(updateTotal);
+</script>
+
+</body>
+</html>

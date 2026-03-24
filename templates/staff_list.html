@@ -1,0 +1,190 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Devices</title>
+
+ 
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .staff-container {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 25px;
+        }
+
+        h2 {
+            font-weight: 600;
+            margin-bottom: 25px;
+            color: #343a40;
+        }
+
+        .btn-add {
+            float: right;
+            margin-bottom: 15px;
+        }
+
+        /* Card layout for mobile */
+        @media (max-width: 767px) {
+            .table-responsive {
+                display: flex;
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            table {
+                display: none; /* hide table on mobile */
+            }
+
+            .staff-card {
+                background: #fff;
+                padding: 15px;
+                border-radius: 12px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .staff-card img {
+                width: 60px;
+                height: 60px;
+                border-radius: 50%;
+                object-fit: cover;
+            }
+
+            .staff-card .staff-info {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .staff-card .staff-actions {
+                margin-top: 10px;
+                display: flex;
+                gap: 10px;
+            }
+        }
+
+        table img {
+            border-radius: 50%;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body>
+<div class="">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Device Management</h2>
+        <a href="{% url 'register_staff' %}" class="btn btn-primary btn-sm" >+ Add Device</a>
+    </div>
+
+    <div class="table-responsive shadow-sm rounded bg-white">
+        <table class="table table-sm table-striped align-middle mb-0" id="balancesTable">
+            <thead class="table-light small text-dark">
+            <tr>
+                <th scope="col">Sl No</th>
+                <!-- <th scope="col">Photo</th> -->
+
+                <th scope="col">Name</th>
+                <th scope="col">Username</th>
+             
+                <!-- <th scope="col">Mobile</th> -->
+                <th scope="col" class="text-center">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for staff in staff_members %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <!-- <td>
+                    {% if staff.image %}
+                        <img src="{{ staff.image.url }}" width="50" height="50" alt="{{ staff.name }}">
+                    {% else %}
+                        <span class="text-muted">N/A</span>
+                    {% endif %}
+                </td> -->
+                <td>{{ staff.name }}</td>
+                <td>{{ staff.username }}</td>
+
+                <!-- <td>{{ staff.phone_number }}</td> -->
+                <td class="text-center">
+                    <a href="{% url 'update_staff' staff.id %}" class="btn btn-sm  me-2">                                    <i class="bi bi-pencil fs-5"></i>                                </button></a>
+                    <button data-id="{{ staff.id }}"class="btn  btn-sm p-1" style="color: red;">    <i class="bi bi-trash fs-5"></i></a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center text-muted py-4">No Devices found.</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="d-md-none">
+        {% for staff in staff_members %}
+        <div class="staff-card">
+            <div class="d-flex align-items-center gap-3">
+                <!-- {% if staff.image %}
+                <img src="{{ staff.image.url }}" alt="{{ staff.name }}">
+                {% else %}
+                <div style="width:60px; height:60px; background:#ccc; border-radius:50%; display:flex; align-items:center; justify-content:center;">
+                    N/A
+                </div>
+                {% endif %} -->
+                <div class="staff-info">
+                    <strong>{{ staff.name }}</strong>
+                    <span>Username: {{ staff.username }}</span>
+   
+                    <!-- <span>Mobile: {{ staff.phone_number }}</span> -->
+                </div>
+            </div>
+            <div class="staff-actions">
+                <a href="{% url 'update_staff' staff.id %}" class="btn btn-sm btn-outline-success flex-grow-1">Edit</a>
+                <button class="btn btn-sm btn-outline-danger flex-grow-1 delete-btn" data-id="{{ staff.id }}">Delete</button>
+            </div>
+        </div>
+        {% empty %}
+        <p class="text-center text-muted py-4">No Devices found.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- JS Dependencies -->
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.27/dist/sweetalert2.all.min.js"></script>
+
+<script>
+    // Delete confirmation
+    document.querySelectorAll('.delete-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const staffId = this.dataset.id;
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.location.href = "{% url 'delete_staff' 0 %}".replace('/0/', '/' + staffId + '/');
+                }
+            });
+        });
+    });
+</script>
+</body>
+</html>

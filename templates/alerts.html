@@ -1,0 +1,60 @@
+<!-- alerts.html -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+/* Toast Notification */
+function showNewOrderToast(order){
+    const Toast = Swal.mixin({
+        toast: true,
+        position: "top-end",
+        showConfirmButton: false,
+        timer: 4000,
+        timerProgressBar: true,
+        customClass: { popup: "colored-toast" },
+        didOpen: (toast) => {
+            toast.addEventListener('click', () => {
+                window.location.href = "{% url 'order_list_view' %}";
+            });
+        }
+    });
+
+    Toast.fire({
+        icon: "info",
+        color: "white",
+        title: `New Order #${order.id} Arrived`,
+        iconColor: "white"   // ← White icon added
+    });
+}
+
+/* Polling for new orders */
+let lastOrderId = 0;
+
+function fetchNewOrders(){
+    fetch("/fetch_new_orders/")
+    .then(res => res.json())
+    .then(data => {
+        data.orders.forEach(order => {
+            if(order.id > lastOrderId){
+                lastOrderId = order.id;
+                showNewOrderToast(order);
+            }
+        });
+    })
+    .catch(console.error);
+}
+
+/* Start polling every 5 seconds */
+setInterval(fetchNewOrders, 5000);
+</script>
+
+<style>
+.colored-toast {
+    background:#e42f4a !important;
+    color:#fff !important;
+    padding:14px !important;
+    border-radius:10px !important;
+    box-shadow:0 4px 20px rgba(0,0,0,.25);
+    font-size:14px !important;
+    cursor: pointer;
+}
+</style>

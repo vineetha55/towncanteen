@@ -1,0 +1,222 @@
+{% include 'header.html' %}
+{% load static %}
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+
+<!-- Css Styles -->
+<link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/font-awesome.min.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/elegant-icons.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/nice-select.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/magnific-popup.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/jquery-ui.min.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/owl.carousel.min.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/slicknav.min.css' %}" type="text/css">
+<link rel="stylesheet" href="{% static 'css/style.css' %}" type="text/css">
+
+<!-- Breadcrumb Section -->
+<div class="breadcrumb-option" style="background-image: url('https://lh3.googleusercontent.com/p/AF1QipPFIzGpOax0x_pBAw2ybDLrcv4E4Y7NMOI1roNF=s1360-w1360-h1020'); background-size: cover; background-position: center; background-repeat: no-repeat; position: relative;">
+    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5);"></div>
+    <div class="container" style="position: relative; z-index: 1; height: 100px;">
+        <div class="row">
+            <div class="col-lg-12 text-center">
+                <div class="breadcrumb__text text-white">
+                    <h2>Search Results</h2>
+                    <div class="breadcrumb__links">
+                        <a href="{% url 'home' %}" class="text-white"><i class="fa fa-home"></i> Home</a>
+                        <span class="text-white"> Search Results</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Responsive tweaks */
+    @media (max-width: 768px) {
+        /* Breadcrumb */
+        .breadcrumb-option .container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 150px;
+            text-align: center;
+        }
+
+        /* Vehicle section container padding */
+        #vehicleSection .container {
+            padding: 15px;
+        }
+
+        /* Stack columns vertically */
+        #vehicleSection .row.justify-content-center {
+            flex-direction: column;
+        }
+
+        /* Vehicle image area full width */
+        #vehicleSection .col-12.col-md-8 {
+            max-width: 100% !important;
+            margin-bottom: 20px;
+        }
+
+        /* Vehicle details card full width */
+        #vehicleSection .col-lg-4 {
+            max-width: 100% !important;
+            margin-top: 0 !important;
+        }
+
+        /* Make thumbnails horizontally scrollable */
+        .vehicle-thumbs-track {
+            overflow-x: auto;
+            white-space: nowrap;
+            padding-bottom: 10px;
+        }
+
+        .vehicle-thumbs-track .vt {
+            display: inline-block;
+            margin-right: 10px;
+        }
+
+        /* Adjust thumbnail size */
+        .thumb-vehicle-img {
+            width: 50px !important;
+            height: 50px !important;
+            object-fit: cover;
+        }
+
+        /* Center main image */
+        .vehicle__details__pic__large {
+            text-align: center;
+        }
+    }
+
+    /* Default thumbnail hover border */
+    .vt.border-primary {
+        border-width: 2px !important;
+    }
+</style>
+
+<body>
+
+{% if vehicles %}
+    {% for vehicle in vehicles %}
+        <section id="vehicleSection" style="background-color: #ebf5ee;margin-top: -70px;" class="car-details spad">
+            <div class="container">
+                <div class="row justify-content-center">
+                    <!-- Left: Vehicle images -->
+                    <div class="col-12 col-md-8">
+                        <div class="vehicle__details__pic">
+                            <div class="vehicle__details__pic__large">
+                                <img id="mainVehicleImage"
+                                    class="vehicle-big-img img-fluid rounded shadow-sm mx-auto d-block"
+                                    src="{{ vehicle.primary_image.url }}"
+                                    alt="Vehicle Image"
+                                    style="max-width: 100%; height: auto;">
+                            </div>
+                            <div class="vehicle-thumbs mt-3">
+                                <div class="vehicle-thumbs-track d-flex flex-wrap justify-content-start gap-2">
+                                    {% for image in images %}
+                                    <div class="vt rounded shadow-sm overflow-hidden"
+                                        style="cursor: pointer;"
+                                        data-imgbigurl="{{ image.image.url }}"
+                                        onclick="updateMainVehicleImage('{{ image.image.url }}', this)">
+                                        <img class="thumb-vehicle-img img-thumbnail"
+                                            src="{{ image.image.url }}"
+                                            alt="Vehicle Image"
+                                            style="width: 60px; height: 60px; object-fit: cover;">
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Vehicle details -->
+                    <div class="col-lg-4">
+                        <div class="card p-3 shadow-sm">
+                            <h4 class="text-center text-primary">Car Details</h4>
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item"><strong>{{ vehicle.make }} {{ vehicle.model }}</strong></li>
+                                <li class="list-group-item"><strong>{{ vehicle.total_kms }}Km - {{ vehicle.fuel_type }} - {{ vehicle.transmission }}</strong></li>
+                                <li class="list-group-item"><i class="fas fa-car"></i> <strong>Brand:</strong> {{ vehicle.make }}</li>
+                                <li class="list-group-item"><i class="fas fa-car-side"></i> <strong>Model:</strong> {{ vehicle.model }}</li>
+                                <li class="list-group-item"><i class="fas fa-calendar-alt"></i> <strong>Year:</strong> {{ vehicle.year_of_manufacture }}</li>
+                                <li class="list-group-item"><i class="fas fa-tachometer-alt"></i> <strong>Mileage:</strong> {{ vehicle.mileage }}</li>
+                                <li class="list-group-item"><i class="fas fa-palette"></i> <strong>Color:</strong> {{ vehicle.color }}</li>
+                                <li class="list-group-item"><i class="fas fa-caravan"></i> <strong>Type:</strong> {{ vehicle.type }}</li>
+                                <li class="list-group-item"><i class="fas fa-cogs"></i> <strong>Transmission:</strong> {{ vehicle.transmission }}</li>
+                                <li class="list-group-item"><i class="fas fa-chair"></i> <strong>Seating:</strong> {{ vehicle.seating }}</li>
+                            </ul>
+                            <br>
+                            <h2 style="color: #033576;">₹ {{ vehicle.price }}</h2><br>
+                            <div class="btn-group d-flex justify-content-center">
+                                <a href="{% url 'vehicle_detail_user' vehicle.id %}" class="btn btn-danger w-100">View Details</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <style>
+                /* Scroll-Up Animation */
+                .scroll-up-animate {
+                    animation: scrollUpFadeIn 0.6s ease-out;
+                }
+                @keyframes scrollUpFadeIn {
+                    from {
+                        transform: translateY(30px);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateY(0);
+                        opacity: 1;
+                    }
+                }
+            </style>
+
+            <script>
+                function updateMainVehicleImage(imgUrl, thumbElement) {
+                    const mainImage = document.getElementById("mainVehicleImage");
+                    const vehicleSection = document.getElementById("vehicleSection");
+
+                    // Update image
+                    mainImage.src = imgUrl;
+
+                    // Remove active border from all thumbs
+                    document.querySelectorAll('.vt').forEach(el => el.classList.remove('border', 'border-primary'));
+                    // Add border to active thumbnail
+                    thumbElement.classList.add('border', 'border-primary');
+
+                    // Add animation class
+                    vehicleSection.classList.add('scroll-up-animate');
+
+                    // Scroll to top of section smoothly
+                    vehicleSection.scrollIntoView({ behavior: 'smooth' });
+
+                    // Remove animation class after animation
+                    setTimeout(() => {
+                        vehicleSection.classList.remove('scroll-up-animate');
+                    }, 600);
+                }
+            </script>
+
+        </section>
+    {% endfor %}
+{% else %}
+    <div class="container text-center py-5">
+        <div class="alert alert-warning d-flex align-items-center justify-content-center" role="alert">
+            <i class="bi bi-car-front me-2" style="font-size: 2rem;"></i>
+            <span class="h5 text-danger">Oops! No vehicles found for your selection.</span>
+        </div>
+    </div>
+{% endif %}
+
+{% include 'footer.html' %}
+
+<!-- JavaScript Plugins -->
+<script src="{% static 'js/jquery-3.3.1.min.js' %}"></script>
+<script src="{% static 'js/bootstrap.min.js' %}"></script>
+<script src="{% static 'js/main.js' %}"></script>
+
+</body>
+</html>

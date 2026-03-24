@@ -1,0 +1,201 @@
+{% load static %}
+{% include 'supplier_nav.html' %}
+{% if has_new_orders %}
+  {% include 'alerts.html' %}
+{% endif %}
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplier | Payment Reports</title>
+
+<!-- Fonts & Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+<!-- Bootstrap -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { font-family: 'Poppins', sans-serif; background: #f4f6f9; }
+.page-container { max-width: 1400px; margin: auto; padding: 22px 16px 50px; }
+.card { border: none; border-radius: 18px; box-shadow: 0 10px 26px rgba(0,0,0,.06); }
+.section-title { font-weight: 600; color: #1f2937; }
+.sub-text { font-size: .85rem; color: #6b7280; }
+
+/* FILTER BAR */
+.filter-bar { background: #fff; border-radius: 18px; padding: 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; box-shadow: 0 8px 22px rgba(0,0,0,.05); }
+
+/* SUMMARY */
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 28px; }
+.summary-card { padding: 20px; border-radius: 18px; background: linear-gradient(135deg,#ffffff,#f8fafc); }
+.summary-card .value { font-size: 1.6rem; font-weight: 600; margin-top: 6px; }
+
+/* TABLE */
+.table thead { background: #f1f5f9; }
+.table td, .table th { padding: 10px 12px; font-size: .9rem; }
+
+/* CHART */
+.chart-card { height: 400px; padding: 18px; }
+.chart-card canvas { flex: 1; }
+
+@media(max-width:768px){ .filter-bar { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+
+<body>
+<div class="page-container">
+
+<!-- HEADER & FILTER -->
+<div class="filter-bar">
+  <div>
+    <h5 class="section-title mb-1">
+      <i class="bi bi-cash-coin text-primary me-1"></i> Dashboard
+    </h5>
+  </div>
+
+  <form method="get" class="d-flex gap-2 flex-wrap align-items-end">
+    <div>
+      <label class="form-label small mb-1">Branches</label>
+      <select name="supplier" class="form-select form-select-sm">
+        <option value="">All </option>
+        {% for supplier in all_suppliers %}
+          <option value="{{ supplier.id }}" {% if selected_supplier and selected_supplier.id == supplier.id %}selected{% endif %}>
+            {{ supplier.First_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="form-label small mb-1">Period</label>
+      <select name="filter" id="filterType" class="form-select form-select-sm">
+        <option value="today" {% if filter_type == 'today' %}selected{% endif %}>Today</option>
+        <option value="yesterday" {% if filter_type == 'yesterday' %}selected{% endif %}>Yesterday</option>
+        <option value="week" {% if filter_type == 'week' %}selected{% endif %}>This Week</option>
+        <option value="month" {% if filter_type == 'month' %}selected{% endif %}>This Month</option>
+        <option value="year" {% if filter_type == 'year' %}selected{% endif %}>This Year</option>
+        <option value="custom" {% if filter_type == 'custom' %}selected{% endif %}>Custom</option>
+      </select>
+    </div>
+
+    <div id="customDates" style="display:none;">
+      <label class="form-label small mb-1">From</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control form-control-sm">
+    </div>
+
+    <div id="customDatesEnd" style="display:none;">
+      <label class="form-label small mb-1">To</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control form-control-sm">
+    </div>
+
+    <div>
+      <button class="btn btn-primary btn-sm"><i class="bi bi-filter"></i> Apply</button>
+      <a href="{% url 'supplier_home' %}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- SUMMARY -->
+<div class="summary-grid">
+  <div class="summary-card"><div class="sub-text">Total Orders</div><div class="value">{{ total_orders }}</div></div>
+  <div class="summary-card"><div class="sub-text">Total Sales</div><div class="value text-success">₹ {{ total_sales }}</div></div>
+  <div class="summary-card"><div class="sub-text">Cash Collected</div><div class="value">₹ {{ cash_total }}</div></div>
+  <div class="summary-card"><div class="sub-text">Credit Outstanding</div><div class="value text-danger">₹ {{ credit_total }}</div></div>
+</div>
+
+<!-- CONTENT -->
+<div class="row g-4">
+
+<!-- TABLE -->
+<div class="col-lg-5">
+  <div class="card p-3">
+    <h6 class="section-title mb-3">Payment Mode Summary</h6>
+    <table class="table table-sm align-middle mb-0">
+      <tbody>
+        <tr><td>Cash</td><td class="text-end fw-semibold">₹ {{ cash_total }}</td></tr>
+        <tr><td>Credit</td><td class="text-end fw-semibold text-danger">₹ {{ credit_total }}</td></tr>
+
+        <tr class="table-light"><td colspan="2"><strong>UPI Payments</strong></td></tr>
+        {% for u in upi_breakdown %}
+        <tr><td>{{ u.upi_type|title }}</td><td class="text-end">₹ {{ u.amount }}</td></tr>
+        {% empty %}
+        <tr><td colspan="2" class="text-muted">No UPI transactions</td></tr>
+        {% endfor %}
+
+        <tr class="table-light"><td colspan="2"><strong>Card Payments</strong></td></tr>
+        {% for c in card_breakdown %}
+        <tr><td>{{ c.card_type|upper }}</td><td class="text-end">₹ {{ c.amount }}</td></tr>
+        {% empty %}
+        <tr><td colspan="2" class="text-muted">No card transactions</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DONUT -->
+<div class="col-lg-3">
+  <div class="card chart-card">
+    <h6 class="section-title text-center mb-0">Payment Share</h6>
+    <p class="sub-text text-center mb-2">Contribution (%) by payment method</p>
+    <canvas id="paymentPie"></canvas>
+  </div>
+</div>
+
+<!-- BAR -->
+<div class="col-lg-4">
+  <div class="card chart-card">
+    <h6 class="section-title text-center mb-0">Payment Comparison</h6>
+    <p class="sub-text text-center mb-2">Collected amount per payment mode</p>
+    <canvas id="paymentBar"></canvas>
+  </div>
+</div>
+
+</div>
+
+</div>
+
+<!-- CHARTS & SCRIPT -->
+<script>
+const labels = {{ chart_labels|safe }};
+const values = {{ chart_values|safe }};
+
+// Dynamic colors: Credit = red, Cash = blue, others = random pastel
+function randomPastel() { const h = Math.floor(Math.random()*360); return `hsl(${h},70%,70%)`; }
+const colors = labels.map(label => {
+  if(label.toLowerCase() === 'credit') return 'rgba(239,68,68,0.85)';
+  if(label.toLowerCase() === 'cash') return 'rgba(59,130,246,0.85)';
+  return randomPastel();
+});
+
+/* DONUT CHART */
+new Chart(document.getElementById('paymentPie'),{
+  type:'doughnut',
+  data:{labels, datasets:[{data:values, backgroundColor:colors, borderWidth:0, hoverOffset:12}]},
+  options:{cutout:'68%', plugins:{legend:{position:'bottom'}, tooltip:{callbacks:{label:ctx=> `${ctx.label}: ₹ ${ctx.parsed.toLocaleString()}`}}}}
+});
+
+/* BAR CHART */
+new Chart(document.getElementById('paymentBar'),{
+  type:'bar',
+  data:{labels, datasets:[{label:'Amount Collected (₹)', data:values, backgroundColor:colors, borderRadius:0, maxBarThickness:48}]},
+  options:{plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,ticks:{callback:v=>`₹ ${v}`}}, x:{grid:{display:false}}}}
+});
+
+function toggleCustomDates(){
+  const custom = document.getElementById('filterType').value === 'custom';
+  document.getElementById('customDates').style.display = custom ? 'block' : 'none';
+  document.getElementById('customDatesEnd').style.display = custom ? 'block' : 'none';
+}
+document.getElementById('filterType').addEventListener('change',toggleCustomDates);
+toggleCustomDates();
+</script>
+
+</body>
+</html>

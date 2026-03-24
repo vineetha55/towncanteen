@@ -1,0 +1,220 @@
+{% load static %}
+{% include 'supplier_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="">
+
+  <!-- Header -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+    <h4 class="fw-semibold text-secondary mb-2 mb-md-0">
+      <i class="bi bi-box-seam text-primary"></i> Items
+    </h4>
+    <a href="{% url 'product_supplier_add' %}" class="btn btn-primary btn-sm">
+      <i class="bi bi-plus-circle"></i> Add Item
+    </a>
+  </div>
+
+  <!-- Filters Row -->
+  <div class="d-flex justify-content-between align-items-center flex-wrap mb-3 gap-2">
+
+    <!-- Entries per page -->
+    <div class="d-flex align-items-center gap-2">
+      <label for="perPage" class="mb-0">Show</label>
+      <form method="get" id="perPageForm">
+        <select name="per_page" id="perPage" class="form-select form-select-sm"
+                onchange="document.getElementById('perPageForm').submit()">
+          {% for p in per_page_options %}
+            <option value="{{ p }}" {% if per_page == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <span>entries</span>
+    </div>
+
+    <!-- Right Filters -->
+    <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+
+      <input type="hidden" name="per_page" value="{{ per_page }}">
+
+      <!-- Category Filter -->
+      <select name="category" class="form-select form-select-sm w-auto">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if selected_category == cat.id %}selected{% endif %}>
+            {{ cat.name }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <!-- Search -->
+      <input type="text" name="search" class="form-control form-control-sm w-auto"
+             placeholder="Search products..." value="{{ search_query }}">
+
+      <!-- Buttons -->
+      <button type="submit" class="btn btn-primary btn-sm">Search</button>
+      <a href="{% url 'product_supplier_list' %}" class="btn btn-secondary btn-sm">Reset</a>
+
+    </form>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-responsive shadow-sm rounded bg-white">
+    <table class="table table-striped table-sm align-middle mb-0">
+
+      <thead class="table-light small text-dark">
+        <tr>
+          <th>#</th>
+          <th>Image</th>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Price</th>
+          <th>Stock</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for product in product_suppliers %}
+        <tr>
+          <td>{{ forloop.counter0|add:product_suppliers.start_index }}</td>
+
+          <td>
+            {% if product.image %}
+              <img src="{{ product.image.url }}" alt="{{ product.name }}"
+                   class="rounded" style="width:50px;height:50px;object-fit:cover;">
+            {% else %}
+
+                        
+              <img src="https://www.creativefabrica.com/wp-content/uploads/2022/04/01/1648822544/Food-Icon-black-version-580x386.jpg" alt="No Image"
+                   class="rounded" style="width:50px;height:50px;object-fit:cover;">
+            {% endif %}
+          </td>
+
+          <td>{{ product.name }}</td>
+          <td>{{ product.category_supplier.name }}</td>
+          <td>₹{{ product.price }}</td>
+          <td>{{ product.stock }}</td>
+
+          <td>
+            {% if product.is_available %}
+              <span class="badge bg-success">Available</span>
+            {% else %}
+              <span class="badge bg-danger">Unavailable</span>
+            {% endif %}
+          </td>
+
+          <td class="text-end">
+            <a href="{% url 'product_supplier_edit' product.id %}"
+               class="text-dark me-2" title="Edit">
+              <i class="bi bi-pencil fs-5"></i>
+            </a>
+
+            <span class="text-danger" title="Delete"
+                  onclick="confirmDelete('{{ product.id }}')">
+              <i class="bi bi-trash fs-5"></i>
+            </span>
+          </td>
+        </tr>
+
+        {% empty %}
+        <tr>
+          <td colspan="8" class="text-center text-muted">
+            {% if search_query or selected_category %}
+              No items match your search/filter.
+            {% else %}
+              No items found. Add one!
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if product_suppliers.has_other_pages %}
+  <nav class="mt-3">
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+
+      {% if product_suppliers.has_previous %}
+      <li class="page-item">
+        <a class="page-link"
+           href="?page={{ product_suppliers.previous_page_number }}&per_page={{ per_page }}&search={{ search_query }}{% if selected_category %}&category={{ selected_category }}{% endif %}">
+          « Prev
+        </a>
+      </li>
+      {% else %}
+      <li class="page-item disabled"><span class="page-link">« Prev</span></li>
+      {% endif %}
+
+      {% for i in product_suppliers.paginator.page_range %}
+        {% if i >= product_suppliers.number|add:-2 and i <= product_suppliers.number|add:2 %}
+          <li class="page-item {% if i == product_suppliers.number %}active{% endif %}">
+            <a class="page-link"
+               href="?page={{ i }}&per_page={{ per_page }}&search={{ search_query }}{% if selected_category %}&category={{ selected_category }}{% endif %}">
+              {{ i }}
+            </a>
+          </li>
+
+        {% elif i == 1 or i == product_suppliers.paginator.num_pages %}
+          <li class="page-item">
+            <a class="page-link"
+               href="?page={{ i }}&per_page={{ per_page }}&search={{ search_query }}{% if selected_category %}&category={{ selected_category }}{% endif %}">
+              {{ i }}
+            </a>
+          </li>
+
+        {% elif i == product_suppliers.number|add:-3 or i == product_suppliers.number|add:3 %}
+          <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+      {% endfor %}
+
+      {% if product_suppliers.has_next %}
+      <li class="page-item">
+        <a class="page-link"
+           href="?page={{ product_suppliers.next_page_number }}&per_page={{ per_page }}&search={{ search_query }}{% if selected_category %}&category={{ selected_category }}{% endif %}">
+          Next »
+        </a>
+      </li>
+      {% else %}
+      <li class="page-item disabled"><span class="page-link">Next »</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+
+</div>
+
+<!-- SweetAlert Delete -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+function confirmDelete(id) {
+    Swal.fire({
+        title: "Are you sure?",
+        text: "This product will be deleted permanently!",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#d33",
+        cancelButtonColor: "#3085d6",
+        confirmButtonText: "Yes, delete it"
+    }).then((result) => {
+        if (result.isConfirmed) {
+            window.location.href = `/product_supplier/delete/${id}/`;
+        }
+    });
+}
+</script>
+
+<style>
+body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+.table td, .table th { padding: 0.5rem; font-size: 0.875rem; }
+.table thead th { font-weight: 600; }
+.shadow-sm { box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+.badge { font-size: 0.85rem; }
+.pagination .page-link { font-size: 0.875rem; }
+.pagination .active .page-link { background-color: #0d6efd; border-color: #0d6efd; }
+</style>

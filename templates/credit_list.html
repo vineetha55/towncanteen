@@ -1,0 +1,335 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="container-fluid">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-semibold text-secondary mb-0">
+            Pending Payments
+        </h4>
+    </div>
+
+    <!-- SEARCH + DATE FILTER -->
+    <form method="get" class="mb-3">
+        <div class="row g-2 align-items-end">
+
+            <!-- Search -->
+            <div class="col-md-4">
+                <label class="form-label small">Search</label>
+                <input type="text"
+                       name="search"
+                       value="{{ search }}"
+                       class="form-control form-control-sm"
+                       placeholder="Customer name, contact, order ID">
+            </div>
+
+            <!-- Date Filter -->
+            <div class="col-md-2">
+                <label class="form-label small">Date Filter</label>
+                <select name="filter"
+                        id="dateFilter"
+                        class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="today" {% if selected_filter == "today" %}selected{% endif %}>Today</option>
+                    <option value="yesterday" {% if selected_filter == "yesterday" %}selected{% endif %}>Yesterday</option>
+                    <option value="week" {% if selected_filter == "week" %}selected{% endif %}>This Week</option>
+                    <option value="month" {% if selected_filter == "month" %}selected{% endif %}>This Month</option>
+                    <option value="year" {% if selected_filter == "year" %}selected{% endif %}>This Year</option>
+                    <option value="custom" {% if selected_filter == "custom" %}selected{% endif %}>Custom Range</option>
+                </select>
+            </div>
+
+            <!-- Custom Start -->
+            <div class="col-md-2 custom-date d-none">
+                <label class="form-label small">Start Date</label>
+                <input type="date"
+                       name="start"
+                       value="{{ start_date }}"
+                       class="form-control form-control-sm">
+            </div>
+
+            <!-- Custom End -->
+            <div class="col-md-2 custom-date d-none">
+                <label class="form-label small">End Date</label>
+                <input type="date"
+                       name="end"
+                       value="{{ end_date }}"
+                       class="form-control form-control-sm">
+            </div>
+
+            <!-- Buttons -->
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit"
+                        class="btn btn-primary btn-sm w-100">
+                    Apply
+                </button>
+                <a href="{% url 'credit_list' %}"
+                   class="btn btn-danger btn-sm w-100">
+                    Clear
+                </a>
+            </div>
+
+        </div>
+    </form>
+
+    <!-- TABLE -->
+    <div class="table-responsive shadow-sm rounded bg-white">
+        <table class="table table-sm table-striped align-middle mb-0 text-secondary"
+               id="creditTable">
+
+            <thead class="table-light small">
+                <tr>
+                    <th>#</th>
+                    <th>Order #</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Contact</th>
+                    <th class="text-end">Billed</th>
+                    <th class="text-end">Credit</th>
+                    <th>Repayments</th>
+                    <th class="text-end">Remaining</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for cp in payments %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ cp.order.id|default:"-" }}</td>
+                    <td>{{ cp.created_at|date:"Y-m-d H:i" }}</td>
+
+                    <td>
+                        {% if cp.order.customer %}
+                            <strong>{{ cp.order.customer.name }}</strong>
+                        {% else %}-{% endif %}
+                    </td>
+
+                    <td>
+                        {% if cp.order.customer.contact %}
+                            <small>{{ cp.order.customer.contact }}</small>
+                        {% else %}-{% endif %}
+                    </td>
+
+                    <td class="text-end billed-amount">
+                        ₹{{ cp.order.grand_total|default:"0.00" }}
+                    </td>
+
+                    <td class="text-end initial-credit">
+                        ₹{{ cp.amount }}
+                    </td>
+
+                    <td>
+                        {% if cp.repayments.exists %}
+                            <ul class="list-unstyled mb-0 small">
+                                {% for r in cp.repayments.all %}
+                                    <li>
+                                        ₹{{ r.amount }} via {{ r.repayment_method }}
+                                        {% if r.repayment_method == "UPI" and r.upi_app %}
+                                            ({{ r.upi_app }})
+                                        {% endif %}
+                                        {% if r.repayment_method == "CARD" and r.card_type %}
+                                            ({{ r.card_type }})
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td class="text-end remaining-amount">
+                        ₹{{ cp.remaining_amount }}
+                    </td>
+
+                    <td>
+                        {% if cp.is_partial %}
+                            <span class="badge bg-danger">Unpaid</span>
+                        {% else %}
+                            <span class="badge bg-success">Paid</span>
+                        {% endif %}
+                    </td>
+
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-primary"
+                                data-bs-toggle="modal"
+                                data-bs-target="#repayModal{{ cp.id }}">
+                            Pay
+                        </button>
+
+                        <button class="btn btn-sm btn-danger delete-btn"
+                                data-id="{{ cp.id }}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+            <!-- FOOTER TOTALS -->
+            <tfoot class="table-light fw-semibold small">
+                <tr>
+                    <td colspan="5" class="text-end">Total:</td>
+                    <td class="text-end" id="totalBilled">₹0.00</td>
+                    <td class="text-end" id="totalCredit">₹0.00</td>
+                    <td></td>
+                    <td class="text-end" id="totalRemaining">₹0.00</td>
+                    <td colspan="2"></td>
+                </tr>
+            </tfoot>
+
+        </table>
+    </div>
+</div>
+
+<!-- ALL MODALS OUTSIDE TABLE -->
+{% for cp in payments %}
+<div class="modal fade" id="repayModal{{ cp.id }}" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <form method="POST" action="{% url 'repay-credit' %}">
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Repay Credit</h5>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <input type="hidden"
+                           name="credit_payment_id"
+                           value="{{ cp.id }}">
+
+                    <div class="mb-3">
+                        <label class="small">Amount</label>
+                        <input type="number"
+                               step="0.01"
+                               max="{{ cp.remaining_amount }}"
+                               name="amount"
+                               class="form-control form-control-sm"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small">Repayment Method</label>
+                        <select name="repayment_method"
+                                class="form-select form-select-sm repayment-method"
+                                data-id="{{ cp.id }}"
+                                required>
+                            <option value="">Select</option>
+                            <option value="CASH">CASH</option>
+                            <option value="UPI">UPI</option>
+                            <option value="CARD">CARD</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3 d-none upi-box"
+                         id="upiBox{{ cp.id }}">
+                        <select name="upi_app"
+                                class="form-select form-select-sm">
+                            <option value="PHONEPE">PhonePe</option>
+                            <option value="GPAY">Google Pay</option>
+                            <option value="PAYTM">Paytm</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3 d-none card-box"
+                         id="cardBox{{ cp.id }}">
+                        <select name="card_type"
+                                class="form-select form-select-sm">
+                            <option value="AXIS">AXIS</option>
+                            <option value="HDFC">HDFC</option>
+                            <option value="ICICI">ICICI</option>
+                            <option value="SBI">SBI</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-success btn-sm">
+                        Submit
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+
+    // Toggle Custom Date Fields
+    const filter = document.getElementById("dateFilter");
+    const customFields = document.querySelectorAll(".custom-date");
+
+    function toggleCustom(){
+        if(filter.value === "custom"){
+            customFields.forEach(el => el.classList.remove("d-none"));
+        } else {
+            customFields.forEach(el => el.classList.add("d-none"));
+        }
+    }
+    toggleCustom();
+    filter.addEventListener("change", toggleCustom);
+
+    // Toggle UPI / CARD
+    document.querySelectorAll(".repayment-method").forEach(select=>{
+        select.addEventListener("change", function(){
+            const id = this.dataset.id;
+            document.getElementById("upiBox"+id).classList.add("d-none");
+            document.getElementById("cardBox"+id).classList.add("d-none");
+
+            if(this.value==="UPI"){
+                document.getElementById("upiBox"+id).classList.remove("d-none");
+            }
+            if(this.value==="CARD"){
+                document.getElementById("cardBox"+id).classList.remove("d-none");
+            }
+        });
+    });
+
+    // Footer Totals
+    let billed=0, credit=0, remaining=0;
+    document.querySelectorAll("#creditTable tbody tr").forEach(row=>{
+        billed += parseFloat(row.querySelector(".billed-amount").innerText.replace("₹",""))||0;
+        credit += parseFloat(row.querySelector(".initial-credit").innerText.replace("₹",""))||0;
+        remaining += parseFloat(row.querySelector(".remaining-amount").innerText.replace("₹",""))||0;
+    });
+    document.getElementById("totalBilled").innerText="₹"+billed.toFixed(2);
+    document.getElementById("totalCredit").innerText="₹"+credit.toFixed(2);
+    document.getElementById("totalRemaining").innerText="₹"+remaining.toFixed(2);
+
+    // Delete
+    document.querySelectorAll(".delete-btn").forEach(btn=>{
+        btn.addEventListener("click", function(){
+            const id=this.dataset.id;
+            Swal.fire({
+                title:"Delete?",
+                icon:"warning",
+                showCancelButton:true
+            }).then((result)=>{
+                if(result.isConfirmed){
+                    window.location.href="{% url 'credit_delete' 0 %}".replace("0",id);
+                }
+            });
+        });
+    });
+
+});
+</script>

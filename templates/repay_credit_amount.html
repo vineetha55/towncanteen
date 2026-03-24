@@ -1,0 +1,111 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}{% include 'alerts.html' %}{% endif %}
+
+<div class="container mt-4">
+    <div class="card shadow-sm p-4">
+        <h4 class="mb-3">Repay Customer Credits</h4>
+
+        {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form method="POST" class="row g-3">
+            {% csrf_token %}
+
+            <!-- Customer Selection -->
+            <div class="col-md-4">
+                <label class="form-label">Select Customer</label>
+                <select name="customer_id" class="form-select" required id="customerSelect">
+                    <option value="">-- Select Customer --</option>
+                    {% for item in customers_with_credit %}
+                        <option value="{{ item.customer.id }}" data-credit="{{ item.remaining_credit }}">
+                            {{ item.customer.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Remaining Credit -->
+            <div class="col-md-4">
+                <label class="form-label">Remaining Credit</label>
+                <input type="text" id="remainingCredit" class="form-control" value="₹0.00" readonly>
+            </div>
+
+            <!-- Repayment Amount -->
+            <div class="col-md-4">
+                <label class="form-label">Repayment Amount</label>
+                <input type="number" step="0.01" min="0.01" name="amount" class="form-control"
+                       placeholder="Enter amount to repay"  required>
+            </div>
+
+            <!-- Repayment Method -->
+            <div class="col-md-4">
+                <label class="form-label">Repayment Method</label>
+                <select name="repayment_method" class="form-select" id="repaymentMethod" required>
+                    <option value="">Select</option>
+                    <option value="CASH">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="CARD">Card</option>
+                </select>
+            </div>
+
+            <!-- UPI App -->
+            <div class="col-md-4 d-none" id="upiBox">
+                <label class="form-label">UPI App</label>
+                <select name="upi_app" class="form-select">
+                    <option value="PHONEPE">PhonePe</option>
+                    <option value="GPAY">Google Pay</option>
+                    <option value="PAYTM">Paytm</option>
+                </select>
+            </div>
+
+            <!-- Card Type -->
+            <div class="col-md-4 d-none" id="cardBox">
+                <label class="form-label">Card Type</label>
+                <select name="card_type" class="form-select">
+                    <option value="AXIS">AXIS</option>
+                    <option value="HDFC">HDFC</option>
+                    <option value="ICICI">ICICI</option>
+                    <option value="SBI">SBI</option>
+                </select>
+            </div>
+
+            <div class="col-12">
+                <button type="submit" class="btn btn-success">Submit Repayment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+    const methodSelect = document.getElementById("repaymentMethod");
+    const upiBox = document.getElementById("upiBox");
+    const cardBox = document.getElementById("cardBox");
+    const customerSelect = document.getElementById("customerSelect");
+    const repayAmount = document.getElementById("repayAmount");
+    const remainingCreditInput = document.getElementById("remainingCredit");
+
+    // Show/hide UPI or Card fields
+    methodSelect.addEventListener("change", function(){
+        upiBox.classList.add("d-none");
+        cardBox.classList.add("d-none");
+        if(this.value === "UPI") upiBox.classList.remove("d-none");
+        if(this.value === "CARD") cardBox.classList.remove("d-none");
+    });
+
+    // Update remaining credit when customer selected
+    customerSelect.addEventListener("change", function(){
+        const selectedOption = this.selectedOptions[0];
+        const remainingCredit = parseFloat(selectedOption.getAttribute("data-credit") || 0).toFixed(2);
+        remainingCreditInput.value = `₹${remainingCredit}`;
+        repayAmount.placeholder = `Remaining Credit: ₹${remainingCredit}`;
+        repayAmount.max = remainingCredit;
+    });
+});
+</script>

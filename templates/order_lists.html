@@ -1,0 +1,438 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<title>Orders | Restaurant POS</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+html, body {
+    font-family: 'Roboto', sans-serif;
+    background: #fff;
+    height: 100%;
+}
+
+/* PAGE STRUCTURE */
+.page-container {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* LEFT PANEL */
+.left-panel {
+    background: #fff;
+    padding: 20px;
+    overflow-y: auto;
+    border-right: 1px solid #e2e2e2;
+}
+
+/* FILTER */
+.filter-bar {
+    position: sticky;
+    top: -20px;
+    background: #fff;
+    z-index: 10;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #ddd;
+}
+
+/* ORDER LIST */
+.order-item {
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: 0.2s;
+    border: 1px solid #e0e0e0;
+    background: #fff;
+}
+.order-item:hover { background: #e3f2fd; }
+.order-item.active { background: #0d6efd; color: #fff; }
+
+/* BADGE */
+.badge-new {
+    background: #ff5252;
+    color: #fff;
+    padding: 3px 7px;
+    font-size: 0.65rem;
+    border-radius: 6px;
+}
+
+/* RIGHT PANEL */
+.right-panel {
+    padding: 20px;
+    overflow-y: auto;
+}
+
+/* GRID LAYOUT FOR CARDS */
+.grid-wrapper {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-auto-rows: auto;
+    gap: 12px;
+}
+
+/* RECTANGLE CARD */
+.card-mini {
+    background: #fafafa;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 0 2px rgba(0,0,0,0.08);
+}
+
+.card-mini label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #666;
+}
+
+.card-mini .value {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #222;
+    margin-top: 4px;
+}
+
+/* ITEMS CARD SIZE */
+.items-card {
+    grid-column: span 2;
+}
+
+/* PAYMENT CARD SIZE */
+.payment-card {
+    grid-column: span 2;
+}
+
+/* GRAND TOTAL BOX */
+.grand-total-box {
+    grid-column: span 2;
+    background: #fff4f4;
+    border: 1px solid #ffb3b3;
+    padding: 15px;
+    border-radius: 12px;
+    text-align: right;
+}
+
+.grand-total-box span {
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: #c40000;
+}
+
+.item-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px dashed #ddd;
+}
+
+.total-line {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+}
+
+@media(max-width:768px){
+    .page-container { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="page-container">
+
+    <!-- LEFT PANEL -->
+    <div class="left-panel">
+        <div class="filter-bar">
+            <h4>Orders</h4>
+
+            <input type="text" id="search-input" class="form-control form-control-sm mb-2"
+                   placeholder="Search Bill #" value="{{ request.GET.search|default:'' }}">
+
+            <select id="predefined-filter" class="form-select form-select-sm mb-2" onchange="toggleCustomDates()">
+                <option value="daily" {% if request.GET.filter|default:'daily' == 'daily' %}selected{% endif %}>Daily</option>
+                <option value="weekly" {% if request.GET.filter == 'weekly' %}selected{% endif %}>Weekly</option>
+                <option value="monthly" {% if request.GET.filter == 'monthly' %}selected{% endif %}>Monthly</option>
+                <option value="yearly" {% if request.GET.filter == 'yearly' %}selected{% endif %}>Yearly</option>
+                <option value="custom" {% if request.GET.filter == 'custom' %}selected{% endif %}>Custom</option>
+            </select>
+
+            <input type="date" id="custom-from" class="form-control form-control-sm mb-2"
+                   style="display:none;" value="{{ request.GET.from_date|default:'' }}">
+
+            <input type="date" id="custom-to" class="form-control form-control-sm mb-2"
+                   style="display:none;" value="{{ request.GET.to_date|default:'' }}">
+
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary btn-sm flex-grow-1" onclick="applyFilters()"><i class="bi bi-funnel"></i> Apply</button>
+                <button class="btn btn-outline-secondary btn-sm flex-grow-1" onclick="resetFilters()"><i class="bi bi-x-circle"></i> Reset</button>
+            </div>
+        </div>
+
+        {% for order in orders %}
+        <div class="order-item" data-order-id="{{ order.id }}">
+            <strong>Bill #{{ order.id }}</strong> – ₹{{ order.grand_total|floatformat:2 }}
+            {% if order.is_new %}
+            <span class="badge-new">NEW</span>
+            {% endif %}
+            <br>
+            <small class="text-muted">{{ order.created_at }}</small>
+        </div>
+        {% empty %}
+        <p class="text-center text-muted mt-3">No orders found</p>
+        {% endfor %}
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel" id="order-details">
+        <div class="text-center" style="padding-top:80px; color:#777;">
+            <i class="bi bi-exclamation-circle" style="font-size:3rem;"></i>
+            <p style="font-size:1.3rem;">No Order Selected</p>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function toggleCustomDates(){
+    let f = document.getElementById("predefined-filter").value;
+    document.getElementById("custom-from").style.display = (f === "custom") ? "block" : "none";
+    document.getElementById("custom-to").style.display = (f === "custom") ? "block" : "none";
+}
+toggleCustomDates();
+
+function applyFilters(){
+    const params = new URLSearchParams();
+    const s = document.getElementById("search-input").value;
+    const f = document.getElementById("predefined-filter").value;
+    const d1 = document.getElementById("custom-from").value;
+    const d2 = document.getElementById("custom-to").value;
+
+    if (s) params.append("search", s);
+    if (f) params.append("filter", f);
+    if (d1) params.append("from_date", d1);
+    if (d2) params.append("to_date", d2);
+
+    window.location = "?" + params.toString();
+}
+
+function resetFilters(){
+    window.location = window.location.pathname;
+}
+
+/* CLICK EVENTS */
+document.querySelectorAll('.order-item').forEach(el => {
+    el.addEventListener('click', () => {
+        document.querySelectorAll('.order-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+
+        let id = el.dataset.orderId;
+        let box = document.getElementById("order-details");
+        box.innerHTML = `<p class="text-center text-muted mt-5">Loading...</p>`;
+
+        fetch(`/orders/${id}/details/`)
+            .then(r => r.json())
+            .then(o => renderOrderDetails(o));
+    });
+});
+
+/* RENDER GRID UI */
+function renderOrderDetails(o){
+    const box = document.getElementById("order-details");
+
+    let items = o.items.map(i => `
+        <div class="item-row">
+            <span>${i.product_name} × ${i.quantity}</span>
+            <strong>₹${i.price.toFixed(2)}</strong>
+        </div>
+    `).join("");
+
+    box.innerHTML = `
+        <div class="d-flex justify-content-end gap-2 mb-3">
+            ${o.is_new ? `<button class="btn btn-success btn-sm" onclick="orderPicked(${o.id})">
+                <i class="bi bi-check2-circle"></i> Picked</button>` : ""}
+
+            <button class="btn btn-primary btn-sm" onclick="printThermal(${o.id})"><i class="bi bi-printer"></i> Print</button>
+            <button class="btn btn-danger" style="width:190px;" onclick="cancelCurrentOrder()">
+  <i class="bi bi-x-circle"></i> Cancel Order
+</button>
+
+     
+        </div>
+
+        <div class="grid-wrapper">
+
+            <div class="card-mini">
+                <label>Token</label>
+                <div class="value">${o.token_no}</div>
+            </div>
+
+            <div class="card-mini">
+                <label>Date</label>
+                <div class="value">${o.created_at}</div>
+            </div>
+
+            <div class="card-mini">
+                <label>Customer</label>
+                <div class="value">${o.customer}</div>
+            </div>
+
+            <div class="card-mini">
+                <label>Bill #</label>
+                <div class="value">${o.id}</div>
+            </div>
+
+            <div class="card-mini">
+                <label>Subtotal</label>
+                <div class="value">₹${o.subtotal.toFixed(2)}</div>
+            </div>
+
+            <div class="card-mini">
+                <label>Discount</label>
+                <div class="value">₹${o.discount.toFixed(2)}</div>
+            </div>
+            <div class="card-mini">
+                <label>service_charge</label>
+                <div class="value">₹${o.service_charge.toFixed(2)}</div>
+            </div>
+            ${o.cgst_amount>0 ? `
+            <div class="card-mini">
+                <label>CGST</label>
+                <div class="value">₹${o.cgst_amount.toFixed(2)}</div>
+            </div>` : ""}
+
+            ${o.sgst_amount>0 ? `
+            <div class="card-mini">
+                <label>SGST</label>
+                <div class="value">₹${o.sgst_amount.toFixed(2)}</div>
+            </div>` : ""}
+
+            <div class="card-mini">
+                <label>Round Off</label>
+                <div class="value">₹${o.round_off.toFixed(2)}</div>
+            </div>
+
+            <!-- ITEMS CARD -->
+            <div class="card-mini items-card">
+                <label>Items</label>
+                <div>${items}</div>
+            </div>
+
+            <!-- PAYMENT CARD -->
+            <div class="card-mini payment-card">
+                <label>Payments</label>
+
+                <div class="total-line"><span>Cash:</span>
+                    <strong>${o.cash_payments.length ? o.cash_payments.map(p=>`₹${p.amount}`).join(", ") : "N/A"}</strong>
+                </div>
+
+                <div class="total-line"><span>UPI:</span>
+                    <strong>${o.upi_payments.length ? o.upi_payments.map(p=>`${p.upi_app} ₹${p.amount}`).join(", ") : "N/A"}</strong>
+                </div>
+
+                <div class="total-line"><span>Card:</span>
+                    <strong>${o.card_payments.length ? o.card_payments.map(p=>`${p.card_type} ₹${p.amount}`).join(", ") : "N/A"}</strong>
+                </div>
+
+                <div class="total-line"><span>Credit:</span>
+                    <strong>${o.credit_payments.length ? o.credit_payments.map(p=>`${p.is_partial?"Partial":"Full"} ₹${p.amount}`).join(", ") : "None"}</strong>
+                </div>
+
+            </div>
+
+            <!-- GRAND TOTAL -->
+            <div class="grand-total-box">
+              <span style="25px">  Total : </span> <span style="font-size:40px"> ₹${o.grand_total.toFixed(2)}</span>
+            </div>
+
+        </div>
+    `;
+}
+
+/* ACTIONS */
+function orderPicked(id){
+    fetch(`/order_picked/${id}/`, {
+        method:"POST",
+        headers:{ "X-CSRFToken":"{{ csrf_token }}" }
+    }).then(()=>location.reload());
+}
+
+function deleteOrder(id){
+    Swal.fire({
+        title:"Delete order?",
+        icon:"warning",
+        showCancelButton:true
+    }).then(r=>{
+        if(r.isConfirmed){
+            fetch(`/delete_order/${id}/`, {method:"POST", headers:{ "X-CSRFToken":"{{ csrf_token }}" }})
+            .then(()=>location.reload());
+        }
+    });
+}
+
+function printThermal(id){
+    window.open(`/print_order/${id}/`,"_blank");
+}
+</script>
+<script>
+    let STATE = { orderId: null };
+    const CSRF_TOKEN = "{{ csrf_token }}";
+    
+    document.querySelectorAll('.order-item').forEach(el => {
+        el.addEventListener('click', () => {
+            STATE.orderId = el.dataset.orderId;
+        });
+    });
+    
+    function cancelCurrentOrder() {
+        if (!STATE.orderId) {
+            Swal.fire("No order selected", "", "warning");
+            return;
+        }
+    
+        Swal.fire({
+            title: "Cancel this order?",
+            text: "This action cannot be undone!",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#d33",
+            confirmButtonText: "Yes, Cancel"
+        }).then(result => {
+            if (!result.isConfirmed) return;
+    
+            fetch("{% url 'cancel_order' %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": CSRF_TOKEN
+                },
+                body: JSON.stringify({ order_id: STATE.orderId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire(" Order Cancelled!", data.message, "success")
+                    .then(() => location.reload());
+                } else {
+                    Swal.fire("Error", data.error, "error");
+                }
+            });
+        });
+    }
+    </script>
+   </body>
+   </html>

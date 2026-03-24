@@ -1,0 +1,102 @@
+{% load static %}
+{% include 'admin_navbar.html' %}
+
+<div class="">
+  <h2 class="mb-3">Orders for {{ registration.First_name }}</h2>
+
+  <!-- Desktop Table -->
+  <div class="d-none d-md-block">
+    <table class="table table-striped table-hover">
+      <thead class="table-dark">
+        <tr>
+          <th>#</th>
+          <th>Created By</th>
+          <th>Created At</th>
+          <th>Staff</th>
+          <th>Token No</th>
+          <th>Payment Method</th>
+          <th>UPI App</th>
+          <th>Amount</th>
+          <th>Gross Amount</th>
+          <th>Discount</th>
+          <th>Round Off</th>
+          <th>Service Charge</th>
+          <th>Net Amount</th>
+          <th>Received Amount</th>
+          <th>Pending Amount</th>
+          <th>Credit Amount</th>
+          <th>Total Amount</th>
+          <th>SGST</th>
+          <th>CGST</th>
+          <th>GST Enabled</th>
+          <th>New</th>
+          <th>Acknowledged</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in orders %}
+        <tr id="order-{{ order.id }}">
+          <td>{{ forloop.counter }}</td>
+          <td>{{ order.created_at|date:"d M Y, H:i" }}</td>
+          <td>{{ order.staff }}</td>
+          <td>{{ order.token_no }}</td>
+          <td>{{ order.method }}</td>
+          <td>{{ order.upi_app }}</td>
+          <td>{{ order.amount }}</td>
+          <td>{{ order.gross_amount }}</td>
+          <td>{{ order.discount }}</td>
+          <td>{{ order.round_off }}</td>
+          <td>{{ order.service_charge }}</td>
+          <td>{{ order.net_amount }}</td>
+          <td>{{ order.received_amount }}</td>
+          <td>{{ order.pending_amount }}</td>
+          <td>{{ order.credit_amount }}</td>
+          <td>{{ order.total_amount }}</td>
+          <td>{{ order.sgst_amount }}</td>
+          <td>{{ order.cgst_amount }}</td>
+          <td>{{ order.gst_enabled }}</td>
+          <td>{{ order.is_new }}</td>
+          <td>{{ order.is_acknowledged }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="22" class="text-center">No orders found for this user.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Cards -->
+  <div class="d-md-none">
+    {% for order in orders %}
+    <div class="card mb-3 shadow-sm" id="order-{{ order.id }}">
+      <div class="card-body">
+        <h5 class="card-title">Order #{{ order.id }}</h5>
+       <p class="card-text"><strong>Created At:</strong> {{ order.created_at|date:"d M Y, H:i" }}</p>
+        <p class="card-text"><strong>Staff:</strong> {{ order.staff }}</p>
+        <p class="card-text"><strong>Token No:</strong> {{ order.token_no }}</p>
+        <p class="card-text"><strong>Payment Method:</strong> {{ order.method }}</p>
+        <p class="card-text"><strong>UPI App:</strong> {{ order.upi_app }}</p>
+        <p class="card-text"><strong>Amount:</strong> {{ order.amount }}</p>
+        <p class="card-text"><strong>Gross Amount:</strong> {{ order.gross_amount }}</p>
+        <p class="card-text"><strong>Discount:</strong> {{ order.discount }}</p>
+        <p class="card-text"><strong>Round Off:</strong> {{ order.round_off }}</p>
+        <p class="card-text"><strong>Service Charge:</strong> {{ order.service_charge }}</p>
+        <p class="card-text"><strong>Net Amount:</strong> {{ order.net_amount }}</p>
+        <p class="card-text"><strong>Received Amount:</strong> {{ order.received_amount }}</p>
+        <p class="card-text"><strong>Pending Amount:</strong> {{ order.pending_amount }}</p>
+        <p class="card-text"><strong>Credit Amount:</strong> {{ order.credit_amount }}</p>
+        <p class="card-text"><strong>Total Amount:</strong> {{ order.total_amount }}</p>
+        <p class="card-text"><strong>SGST:</strong> {{ order.sgst_amount }}</p>
+        <p class="card-text"><strong>CGST:</strong> {{ order.cgst_amount }}</p>
+        <p class="card-text"><strong>GST Enabled:</strong> {{ order.gst_enabled }}</p>
+        <p class="card-text"><strong>New:</strong> {{ order.is_new }}</p>
+        <p class="card-text"><strong>Acknowledged:</strong> {{ order.is_acknowledged }}</p>
+      </div>
+    </div>
+    {% empty %}
+    <p class="text-center">No orders found for this user.</p>
+    {% endfor %}
+  </div>
+</div>

@@ -1,0 +1,161 @@
+{% load static %}
+{% include 'staff_nav.html' %}
+{% if has_new_orders %}
+    {% include 'alerts.html' %}
+{% endif %}
+
+<div class="">
+
+  <!-- Header -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+    <h4 class="fw-semibold text-secondary mb-2 mb-md-0">
+      <i class="bi bi-grid-3x3-gap-fill text-primary"></i> Menu Categories
+    </h4>
+    <a href="{% url 'category_add' %}" class="btn btn-primary btn-sm">
+      <i class="bi bi-plus-circle"></i> Add Category
+    </a>
+  </div>
+
+  <!-- Entries selector & Search -->
+  <form method="get" class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <label for="perPage" class="me-1">Show</label>
+  
+      <select id="perPage" name="per_page" 
+              class="form-select form-select-sm" 
+              style="width: auto;" 
+              onchange="this.form.submit()">
+          {% for opt in per_page_options %}
+              <option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>
+                  {{ opt }}
+              </option>
+          {% endfor %}
+      </select>
+  
+      <span>entries</span>
+  </div>
+  
+    <div class="d-flex gap-2">
+      <input type="text" name="search" class="form-control form-control-sm" placeholder="Search..." value="{{ search_query }}">
+      <button class="btn btn-secondary btn-sm" type="submit">Search</button>
+      <a href="{% url 'category_list' %}" class="btn btn-light btn-sm">Reset</a>
+    </div>
+  </form>
+
+  <!-- Table -->
+  <div class="table-responsive shadow-sm rounded bg-white">
+    <table class="table table-sm table-striped align-middle mb-0">
+      <thead class="table-light small text-dark">
+        <tr>
+          <th>#</th>
+          <th>Image</th>
+          <th>Name</th>
+          <th>Description</th>
+          <th>Availability</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cat in categories %}
+        <tr>
+          <td>{{ forloop.counter0|add:categories.start_index }}</td>
+          <td>
+            {% if cat.image %}
+              <img src="{{ cat.image.url }}" alt="{{ cat.name }}" class="rounded" style="width:50px; height:50px; object-fit:cover;">
+            {% else %}
+              <img src="{% static 'no-image.png' %}" alt="No Image" class="rounded" style="width:50px; height:50px; object-fit:cover;">
+            {% endif %}
+          </td>
+          <td>{{ cat.name }}</td>
+          <td>{{ cat.description }}</td>
+          <td>
+            {% if cat.is_available %}
+              <span class="badge bg-success">Available</span>
+            {% else %}
+              <span class="badge bg-danger">Unavailable</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{% url 'category_edit' cat.id %}" class="text-dark me-2" title="Edit">
+              <i class="bi bi-pencil fs-5"></i>
+            </a>
+            <span class="text-danger" title="Delete" onclick="confirmDelete('{{ cat.id }}')">
+              <i class="bi bi-trash fs-5"></i>
+            </span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-3">No categories found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if categories.has_other_pages %}
+  <nav class="mt-3">
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+      {% if categories.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ categories.previous_page_number }}&per_page={{ per_page }}&search={{ search_query }}">« Prev</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">« Prev</span></li>
+      {% endif %}
+
+      {% for i in categories.paginator.page_range %}
+        {% if i >= categories.number|add:-2 and i <= categories.number|add:2 %}
+          <li class="page-item {% if i == categories.number %}active{% endif %}">
+            <a class="page-link" href="?page={{ i }}&per_page={{ per_page }}&search={{ search_query }}">{{ i }}</a>
+          </li>
+        {% elif i == 1 or i == categories.paginator.num_pages %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ i }}&per_page={{ per_page }}&search={{ search_query }}">{{ i }}</a>
+          </li>
+        {% elif i == categories.number|add:-3 or i == categories.number|add:3 %}
+          <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+      {% endfor %}
+
+      {% if categories.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ categories.next_page_number }}&per_page={{ per_page }}&search={{ search_query }}">Next »</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">Next »</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+
+</div>
+
+<!-- SweetAlert2 Delete -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+function confirmDelete(catId) {
+  Swal.fire({
+    title: "Are you sure?",
+    text: "This category will be permanently deleted!",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#dc2626",
+    cancelButtonColor: "#6b7280",
+    confirmButtonText: "Yes, delete it!",
+    cancelButtonText: "Cancel"
+  }).then((result) => {
+    if (result.isConfirmed) {
+      window.location.href = `/category/delete/${catId}/`;
+    }
+  });
+}
+</script>
+
+<style>
+body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #1f2937; }
+.table td, .table th { padding: 0.5rem; font-size: 0.875rem; }
+.table thead th { font-weight: 600; }
+.shadow-sm { box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+.text-warning:hover, .text-danger:hover { opacity: 0.75; cursor: pointer; }
+.pagination .page-link { font-size: 0.875rem; cursor: pointer; }
+</style>
